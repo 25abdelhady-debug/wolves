@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "updated": "2026-12-15",
+  "schema": "لكل مرحلة من ١ لـ ١٠ ومخرج (white = الأبيض كسب، black = الأسود كسب): إما null (مفيش مقطع) أو {\"file\": \"clips/xxx.mp4\", \"verified\": true|false}. أي مقطع verified=false بيتعرض في اللعبة ومكتوب عليه إنه مبدئي، وأي مرحلة/نتيجة فاضية بتتعرض صورة مؤقتة.",
+  "stages": {
+    "1": {
+      "white": null,
+      "black": null
+    },
+    "2": {
+      "white": null,
+      "black": null
+    },
+    "3": {
+      "white": null,
+      "black": null
+    },
+    "4": {
+      "white": null,
+      "black": null
+    },
+    "5": {
+      "white": null,
+      "black": null
+    },
+    "6": {
+      "white": null,
+      "black": null
+    },
+    "7": {
+      "white": null,
+      "black": null
+    },
+    "8": {
+      "white": null,
+      "black": null
+    },
+    "9": {
+      "white": null,
+      "black": null
+    },
+    "10": {
+      "white": null,
+      "black": null
+    }
+  }
+}
