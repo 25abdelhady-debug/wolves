@@ -51,6 +51,8 @@ button{font-family:inherit;font-size:inherit;color:inherit;background:none;borde
 .hpbar>i{display:block;height:100%;border-radius:99px;transition:width .4s}
 .fighter.white .hpbar>i{background:linear-gradient(90deg,#3f6fd8,#9cc0ff)}
 .fighter.black .hpbar>i{background:linear-gradient(90deg,#8b1f1f,#ff6b6b)}
+.week.black .hpbar>i{background:linear-gradient(90deg,#8b1f1f,#ff6b6b)}
+.week.white .hpbar>i{background:linear-gradient(90deg,#3f6fd8,#9cc0ff)}
 
 .result{margin-top:12px;text-align:center;font-size:15px;font-weight:700;padding:9px;border-radius:12px;
   background:#0f131b;border:1px solid var(--line)}
@@ -283,7 +285,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <body>
 <div id="app"></div>
 <div id="toast" class="toast hidden"></div>
-<script>window.__WEB_VERSION__ = 6;</script>
+<script>window.__WEB_VERSION__ = 7;</script>
 <script>window.__SHAPES__ = {"white":[{"s":"shapes/white-1.png","w":800,"h":215,"ax":0.925,"ay":0.825,"ex":0.901,"ey":0.6343},{"s":"shapes/white-2.png","w":800,"h":674,"ax":0.894,"ay":0.6347,"ex":0.9214,"ey":0.5235},{"s":"shapes/white-3.png","w":800,"h":520,"ax":0.895,"ay":0.57,"ex":0.8976,"ey":0.4201},{"s":"shapes/white-4.png","w":759,"h":800,"ax":0.9,"ay":0.245,"ex":0.892,"ey":0.1545},{"s":"shapes/white-5.png","w":709,"h":800,"ax":0.91,"ay":0.248,"ex":0.8851,"ey":0.155}],"black":[{"s":"shapes/black-1.png","w":800,"h":215,"ax":0.9349,"ay":0.8609,"ex":0.9009,"ey":0.6339},{"s":"shapes/black-2.png","w":800,"h":674,"ax":0.9003,"ay":0.6461,"ex":0.9206,"ey":0.5215},{"s":"shapes/black-3.png","w":800,"h":520,"ax":0.9021,"ay":0.5754,"ex":0.896,"ey":0.4197},{"s":"shapes/black-4.png","w":759,"h":800,"ax":0.9119,"ay":0.2467,"ex":0.8897,"ey":0.1542},{"s":"shapes/black-5.png","w":709,"h":800,"ax":0.913,"ay":0.2454,"ex":0.8835,"ey":0.1558}]};</script>
 <script>
 /* لعبة الذئبين — منطق اللعبة (نقي، بدون واجهة) */
@@ -292,8 +294,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
   var MS_DAY = 86400000;
   var ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
-  var PRIOR_DAYS = 2;      /* كأن فيه يومين بداية */
-  var PRIOR_HEALTH = 0.3;  /* بتبدأ بصحة 30% */
+  var PRIOR_DAYS = 2;      /* وزن نقطة البداية: كأن فيه يومين قبل أول يوم بتسجل فيه */
+  var PRIOR_HEALTH = 0.5;  /* البداية متعادلة: ٥٠٪ للأبيض و٥٠٪ للأسود */
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function keyOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -587,6 +589,38 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     };
   }
 
+  /* نسبة اليوم: كل يوم بيبدأ متعادل ٥٠/٥٠، وأول ما تسجل حاجة النسبة بتبقى نقط اليوم نفسه */
+  function dayHealth(state, day) {
+    var r = dayResult(state, day);
+    var tot = r.white + r.black;
+    return (r.logged && tot > 0) ? r.white / tot : 0.5;
+  }
+
+  /* شكل وحجم الذئبين على شاشة المعركة = نسبة اليوم */
+  function dayLevels(state, day) {
+    var w = dayHealth(state, day), b = 1 - w;
+    return { whiteHealth: w, blackHealth: b, whiteLevel: levelOf(w), blackLevel: levelOf(b) };
+  }
+
+  /* المعركة الأسبوعية: مجموع نقط الأسبوع (بيبدأ السبت) — الأيام اللي عدت + النهارده */
+  function weekBattle(state, today) {
+    var ws = weekStart(today);
+    if (state.startOn && daysBetween(ws, state.startOn) > 0) ws = state.startOn; /* مش بنحسب أيام قبل ما يبدأ */
+    var d = ws, white = 0, black = 0, days = 0;
+    while (daysBetween(d, today) >= 0) {
+      var r = dayResult(state, d);
+      /* النهارده لسه شغال: ما بيتحسبش في الأسبوع غير لما تسجل فيه حاجة */
+      if (d !== today || r.logged) {
+        white += r.white;
+        black += r.black;
+        if (r.scheduled > 0) days++;
+      }
+      d = addDays(d, 1);
+    }
+    var tot = white + black;
+    return { white: white, black: black, ratio: tot > 0 ? white / tot : 0.5, days: days, from: ws, to: today };
+  }
+
   /* أيام كاملة كسبها الأبيض ورا بعض. الأيام اللي مفيهاش حاجة مجدولة بتتخطى (مش بتقطع السلسلة). */
   function whiteStreak(state, today) {
     var d = addDays(today, -1);
@@ -698,6 +732,9 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     LEVELS: LEVELS,
     level: level,
     levels: levels,
+    dayHealth: dayHealth,
+    dayLevels: dayLevels,
+    weekBattle: weekBattle,
     whiteStreak: whiteStreak,
     history: history,
     weekCount: weekCount,
@@ -1232,7 +1269,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   function render() {
     var app = document.getElementById('app');
     var t = today();
-    var lv = L.level(state, t);
+    /* شريط فوق: شكل اليوم ونسبته (مش التراكمي — التراكمي في معركة الأسبوع) */
+    var lv = L.dayLevels(state, t);
     var html = '';
 
     if (ui.brokenData) {
@@ -1243,8 +1281,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     }
 
     html += '<div class="top"><div class="date">' + esc(fmtDate(t)) + '</div>' +
-      '<div class="lvl">الشكل <b>' + lv.level + '</b><span class="tiny dim">' +
-      Math.round(lv.health * 100) + '%</span></div></div>';
+      '<div class="lvl">الشكل <b>' + lv.whiteLevel + '</b><span class="tiny dim">' +
+      Math.round(lv.whiteHealth * 100) + '%</span></div></div>';
 
     if (ui.tab === 'battle') html += viewBattle(t, lv);
     else if (ui.tab === 'habits') html += viewHabits(t);
@@ -1304,7 +1342,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var items = todayItems(t);
     var total = items.due.length + items.quota.length;
     var log = state.log[t] || {};
-    var lvs = L.levels(state, t);
+    var lvs = L.dayLevels(state, t);
     var fought = !!(state.fought && state.fought[t]);
     var out = '';
 
@@ -1532,6 +1570,16 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     }
     out += '</div>';
 
+    var wb2 = L.weekBattle(state, t);
+    var wpc = Math.round(wb2.ratio * 100), bpc = 100 - wpc;
+    out += '<div class="sec"><h2>معركة الأسبوع</h2><span class="tiny dim">من ' + esc(fmtDate(wb2.from)) + ' (السبت)</span></div>';
+    out += '<div class="card week ' + (wpc >= 50 ? 'white' : 'black') + '">' +
+      '<div class="wtitle">' + (wpc === 50 ? 'متعادلين لحد دلوقتي' : (wpc > 50 ? 'الأبيض متقدم الأسبوع ده' : 'الأسود متقدم الأسبوع ده')) + '</div>' +
+      '<div class="tiny dim">أبيض ' + fmtNum(wb2.white) + ' / أسود ' + fmtNum(wb2.black) + ' · ' + wb2.days + ' يوم</div>' +
+      '<div class="hpbar" style="margin-top:8px"><i style="width:' + wpc + '%"></i></div>' +
+      '<div class="tiny dim" style="margin-top:6px">الأبيض ' + wpc + '% · الأسود ' + bpc + '%</div>' +
+      '</div>';
+
     out += '<div class="sec"><h2>السجل</h2><span class="tiny dim">' + rows.length + ' يوم</span></div>';
     if (!rows.length) return out + '<div class="card dim small">مفيش أيام متسجلة لسه.</div>';
     rows.forEach(function (r) {
@@ -1554,7 +1602,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     out += '<div class="card small dim">' +
       'لكل عادة وزن تحدده انت. كل عادة مجدولة النهارده وزنها بيروح لجهة واحدة بالظبط: الحسنة اللي بتعملها للأبيض، والحسنة اللي بتسيبها للأسود، والسيئة اللي بتعملها للأسود، والسيئة اللي بتسيبها للأبيض. مفيش عادة بتتساب من غير ما تتحسب.<br><br>' +
       'النتيجة = نقاط الأبيض − نقاط الأسود، والتعادل بيتحسب للأسود.<br><br>' +
-      'شكل الذئب من ١ لـ ٥ بيجي من نسبة نجاحك في كل الأيام اللي عدت من أول يوم، مش من يوم واحد، وكل ٢٠٪ من الصحة شكل. البداية محسوبة كأن فيه يومين بصحة ٣٠٪ عشان أول يوم نجاح ما يطيّرش المستوى لآخره. اليوم الحالي بيتحسب بعد ما يخلص (الساعة ' + state.dayStartHour + ':00).' +
+      'كل يوم معركة لوحده: بيبدأ ٥٠٪ للأبيض و٥٠٪ للأسود، وأول ما تسجل حاجة النسبة بتبقى من نقط اليوم نفسه — الشكل والحجم على الشاشة بيتحركوا معاها، وكل ٢٠٪ من النسبة شكل (٥٠٪ = الشكل ٣). وفيه كمان معركة أسبوعية منفصلة في السجل بتحسب مجموع نقط الأسبوع كله من السبت. اليوم الحالي بيتحسب بعد ما يخلص (الساعة ' + state.dayStartHour + ':00).' +
       '<br><br>شكل الذئب = ١ + (صحته ÷ ٢٠٪): ٠–٢٠٪ شكل ١، و٨٠–١٠٠٪ شكل ٥.' +
       '<br><br>كل عادة ليها تكرار: كل يوم، أيام محددة، أو عدد مرات في الأسبوع. اليوم اللي مش من ضمن جدول العادة مابيتحسبش عليها لا لصالحك ولا عليك، والعادة الأسبوعية بتتحسب على الأسبوع كله بعد ما يخلص.' +
       '<br><br>ولو العادة ليها أجزاء (مثلاً ٢٠ صفحة على ٤ مرات)، كل جزء بيدي الجزء بتاعه من الوزن بالظبط (الوزن ÷ عدد الأجزاء)، والحساب جواه بالكسور والتقريب للعرض بس.' +
