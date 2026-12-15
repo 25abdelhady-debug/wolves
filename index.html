@@ -91,7 +91,6 @@ button{font-family:inherit;font-size:inherit;color:inherit;background:none;borde
 .badge{font-size:12px;font-weight:700;border-radius:8px;padding:3px 9px}
 .badge.white{background:#16233a;color:#a9c6ff;border:1px solid #2b4270}
 .badge.black{background:#2a1414;color:#ff9d9d;border:1px solid #5a2222}
-.badge.tie{background:#1a1a1a;color:#bbb;border:1px solid #333}
 
 /* ===== إعدادات / نماذج ===== */
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
@@ -118,7 +117,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .nav button.on{color:var(--gold)}
 
 /* ===== معركة ملء الشاشة ===== */
-.overlay{position:fixed;inset:0;background:#05070b;z-index:100;display:flex;flex-direction:column}
 .ovtop{display:flex;align-items:center;justify-content:space-between;padding:12px 14px}
 .ovtop .x{width:38px;height:38px;border-radius:99px;background:#141a24;border:1px solid var(--line);
   display:flex;align-items:center;justify-content:center;font-size:18px}
@@ -163,13 +161,72 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .scene{height:186px;margin:-6px -4px 8px;display:flex;align-items:flex-end;justify-content:center}
 .scene svg{width:100%;height:100%;display:block;overflow:visible}
 
+/* ===== شعاع المعركة المتحرك (أنمي) ===== */
+.beam-halo{opacity:.22;animation:beamHalo .9s ease-in-out infinite}
+.beam-mid{animation:beamMid .9s ease-in-out infinite}
+.beam-core{animation:beamCore .9s ease-in-out infinite}
+.beam-core.pulse{animation:beamPulse .9s ease-out infinite}
+.mouth-glow{animation:mouthGlow .9s ease-in-out infinite}
+.spark{animation:sparkFly .9s linear infinite}
+@keyframes beamHalo{0%,100%{opacity:.16}50%{opacity:.34}}
+@keyframes beamMid{0%,100%{opacity:.6}50%{opacity:.85}}
+@keyframes beamCore{0%,100%{opacity:.72}45%{opacity:1}}
+@keyframes beamPulse{0%{opacity:.55}55%{opacity:0}100%{opacity:0}}
+@keyframes mouthGlow{0%,100%{opacity:.45}50%{opacity:.95}}
+@keyframes sparkFly{0%{transform:translate(0,0);opacity:0}15%{opacity:.95}100%{transform:translate(var(--dx,0px),var(--dy,0px));opacity:0}}
+@media (prefers-reduced-motion: reduce){
+  .beam-halo,.beam-mid,.beam-core,.mouth-glow,.spark{animation:none !important}
+  .spark{display:none}
+}
+
+/* النسبة المئوية تحت كل ذئب */
+.fighter .pct{font-size:13px;font-weight:800;margin-top:3px}
+.fighter.white .pct{color:var(--wolfe)}
+.fighter.black .pct{color:var(--black)}
+
+/* عدّاد الأجزاء */
+.parts{display:flex;align-items:center;gap:6px}
+.parts .val{font-size:13px;font-weight:800;color:var(--gold);min-width:34px;text-align:center}
+.stepbtn.sm{width:30px;height:30px;font-size:16px;border-radius:9px}
+.stepbtn.sm:disabled{opacity:.35}
+.clash-glow{transform-box:fill-box;transform-origin:center;animation:clashGlow .9s ease-in-out infinite}
+@keyframes clashGlow{0%,100%{opacity:.55;transform:scale(.88)}50%{opacity:1;transform:scale(1.12)}}
+@media (prefers-reduced-motion: reduce){ .clash-glow{animation:none !important;opacity:.8} }
+.badge.mid{background:#2a2413;color:#ffd479;border:1px solid #5a4a1f}
+.badge.dim{background:#141821;color:#8d97ab;border:1px solid #262f40}
+
+/* عدّاد الوقت الباقي في يوم المعركة */
+.arena{position:relative}
+.dayleft{position:absolute;top:6px;left:6px;z-index:2;display:flex;align-items:center;gap:5px;
+  padding:4px 9px;border-radius:99px;background:#0d1119cc;border:1px solid #26304a;color:#a9b6cf;
+  font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.dayleft svg{width:13px;height:13px;flex:0 0 auto;opacity:.85}
+.dayleft.done{color:#ffd479;border-color:#5a4a1f;background:#241d0dcc}
+
+/* سلسلة الأيام جنب الذئب الأبيض */
+.fighter .streak{font-size:10px;color:#8ea6cc;margin-top:2px}
+
+/* كارت ملخص الأسبوع */
+.card.week{border-width:1px}
+.card.week.white{border-color:#2b4270;background:linear-gradient(180deg,#141d2e,#10141d)}
+.card.week.black{border-color:#5a2222;background:linear-gradient(180deg,#221314,#10141d)}
+.card.week .wtitle{font-size:15px;font-weight:800;margin-bottom:4px}
+.card.week.white .wtitle{color:#a9c6ff}
+.card.week.black .wtitle{color:#ff9d9d}
+.card.week .wrow2{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:13px}
+.card.week .wrow2 .k{color:#8d97ab}
+.card.week .wrow2 .v{font-weight:700;text-align:left}
+
+/* بانرات تحذير */
+.warn{margin:8px 0;padding:10px 12px;border-radius:12px;background:#241d0d;border:1px solid #5a4a1f;color:#ffd479;font-size:12px;line-height:1.5}
+.warn.red{background:#241012;border-color:#5a2222;color:#ff9d9d}
+
 </style>
 </head>
 <body>
 <div id="app"></div>
-<div id="overlay" class="overlay hidden" aria-hidden="true"></div>
 <div id="toast" class="toast hidden"></div>
-<script>window.__WEB_VERSION__ = 3;</script>
+<script>window.__WEB_VERSION__ = 4;</script>
 <script>window.__SHAPES__ = {"white":[{"s":"shapes/white-1.png","w":800,"h":216,"ax":0.998,"ay":0.8141},{"s":"shapes/white-2.png","w":800,"h":677,"ax":0.99,"ay":0.63},{"s":"shapes/white-3.png","w":800,"h":522,"ax":0.9941,"ay":0.5468},{"s":"shapes/white-4.png","w":760,"h":800,"ax":0.999,"ay":0.2259},{"s":"shapes/white-5.png","w":709,"h":800,"ax":0.999,"ay":0.2126}],"black":[{"s":"shapes/black-1.png","w":800,"h":216,"ax":0.998,"ay":0.8141},{"s":"shapes/black-2.png","w":800,"h":677,"ax":0.99,"ay":0.63},{"s":"shapes/black-3.png","w":800,"h":522,"ax":0.9941,"ay":0.5468},{"s":"shapes/black-4.png","w":760,"h":800,"ax":0.999,"ay":0.2259},{"s":"shapes/black-5.png","w":709,"h":800,"ax":0.999,"ay":0.2126}]};</script>
 <script>
 /* لعبة الذئبين — منطق اللعبة (نقي، بدون واجهة) */
@@ -238,6 +295,37 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return s.mode === 'days' && s.days.indexOf(weekdayOf(day)) >= 0;
   }
 
+  /* ================= الأجزاء ================= */
+
+  /* عدد الأجزاء اللي العادة بتتقسم عليها في اليوم (١ = عادة عادية) */
+  function partsOf(h) {
+    var n = Math.round(+((h && h.parts) || 1));
+    if (!(n >= 1)) n = 1;
+    if (n > 20) n = 20;
+    return n;
+  }
+
+  /* عدد الأجزاء اللي اتعملت: القيم القديمة (true) معناها «مكتملة بالكامل» */
+  function partsDone(log, h) {
+    var v = log ? log[h.id] : undefined;
+    var n = partsOf(h);
+    if (v === true) return n;
+    if (v === false || v === undefined || v === null) return 0;
+    var c = +v;
+    if (!(c >= 0)) return 0;
+    return c > n ? n : c;
+  }
+
+  /* نسبة الإنجاز ٠..١ بالظبط (كسور، من غير تقريب) */
+  function progressOf(log, h) {
+    var n = partsOf(h), c = partsDone(log, h);
+    if (c <= 0) return 0;
+    if (c >= n) return 1;
+    return c / n;
+  }
+
+  function isDone(log, h) { return partsDone(log, h) >= partsOf(h); }
+
   function activeHabits(habits, day) {
     return (habits || []).filter(function (h) {
       if (!h || h.deleted) return false;
@@ -262,7 +350,25 @@ input[type=range]{width:100%;accent-color:var(--gold)}
      يعني مفيش عادة بتتساب من غير ما تتحسب.
      العادة "مرات في الأسبوع" بتدي وزنها للجهة بتاعتها في اليوم اللي بتتعمل فيه،
      والباقي بيتحسب على الأسبوع كله في حساب المستوى. */
+  /* نتيجة اليوم بتتجمّد أول ما اليوم يقفل، فمش بتتقلب بعد كده مهما حصل في البيانات */
   function dayResult(state, day) {
+    var fz = state && state.frozen && state.frozen[day];
+    if (fz) return fz;
+    return dayResultLive(state, day);
+  }
+
+  function freezePast(state, today) {
+    if (!state.frozen) state.frozen = {};
+    var start = state.startOn || today;
+    var d = start, n = 0, guard = 0;
+    while (daysBetween(d, today) > 0 && guard++ < 2000) {
+      if (!state.frozen[d]) { state.frozen[d] = dayResultLive(state, d); n++; }
+      d = addDays(d, 1);
+    }
+    return n;
+  }
+
+  function dayResultLive(state, day) {
     var hs = activeHabits(state.habits, day);
     var log = (state.log && state.log[day]) || {};
     var whiteDay = 0, blackDay = 0, total = 0;
@@ -272,15 +378,16 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     for (var i = 0; i < hs.length; i++) {
       var h = hs[i];
       var w = Math.abs(+h.weight) || 1;
-      var done = log[h.id] === true;
+      /* الإنجاز بالكسور: كل جزء بيدي (الوزن ÷ عدد الأجزاء) */
+      var prog = progressOf(log, h);
       var has = Object.prototype.hasOwnProperty.call(log, h.id);
 
       if (isQuota(h)) {
         if (has) logged = true;
-        if (done) {
+        if (prog > 0) {
           /* نقاط العادة الأسبوعية بتتحسب في المستوى على الأسبوع، مش في جزء اليوم */
-          if (h.type === 'bad') quotaBlack += w;
-          else quotaWhite += w;
+          if (h.type === 'bad') quotaBlack += w * prog;
+          else quotaWhite += w * prog;
         }
         continue;
       }
@@ -290,12 +397,14 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       if (has) logged = true;
       if (h.type === 'bad') {
         badTotal += w;
-        if (done) { badDone += w; blackDay += w; }
-        else { whiteDay += w; }
+        badDone += w * prog;
+        blackDay += w * prog;
+        whiteDay += w * (1 - prog);
       } else {
         goodTotal += w;
-        if (done) { goodDone += w; whiteDay += w; }
-        else { blackDay += w; }
+        goodDone += w * prog;
+        whiteDay += w * prog;
+        blackDay += w * (1 - prog);
       }
     }
 
@@ -361,7 +470,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
             var day = addDays(ws, i);
             if (!isActiveOn(h, day)) continue;
             activeDays++;
-            if (state.log && state.log[day] && state.log[day][h.id] === true) doneCount++;
+            doneCount += progressOf(state.log && state.log[day], h);
           }
           if (!activeDays) continue;
           var per = Math.min(schedOf(h).perWeek, activeDays);
@@ -445,6 +554,50 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return out;
   }
 
+  /* ملخص الأسبوع: مين كسب أكتر أيام، وأنهي عادة كسبت للأبيض أكتر وأنهي واحدة خسّرته أكتر.
+     الترتيب بيتحسب للعادات المجدولة (مش الأسبوعية) عشان وزن العادة الأسبوعية ما يتكررش كل يوم. */
+  function weekSummary(state, today) {
+    var ws = weekStart(today);
+    var days = [], i;
+    for (i = 0; i < 7; i++) {
+      var d = addDays(ws, i);
+      if (daysBetween(d, today) < 0) break;
+      days.push(d);
+    }
+    var whiteDays = 0, blackDays = 0, per = {}, order = [];
+    days.forEach(function (day) {
+      if (day === today) return;   /* النهارده لسه ما خلصش — مايتحسبش في ملخص الأسبوع */
+      var r = dayResult(state, day);
+      if (r.scheduled > 0) { if (r.outcome === 'white') whiteDays++; else blackDays++; }
+      var hs = activeHabits(state.habits, day);
+      var log = (state.log && state.log[day]) || {};
+      hs.forEach(function (h) {
+        if (isQuota(h) || !isDue(h, day)) return;
+        var w = Math.abs(+h.weight) || 1;
+        var prog = progressOf(log, h);
+        var rec = per[h.id];
+        if (!rec) { rec = per[h.id] = { id: h.id, name: h.name, type: h.type, weight: w, white: 0, black: 0 }; order.push(h.id); }
+        if (h.type === 'bad') { rec.black += w * prog; rec.white += w * (1 - prog); }
+        else { rec.white += w * prog; rec.black += w * (1 - prog); }
+      });
+    });
+    var best = null, worst = null;
+    order.forEach(function (id) {
+      var r = per[id];
+      if (!best || r.white > best.white) best = r;
+      if (!worst || r.black > worst.black) worst = r;
+    });
+    return {
+      from: ws,
+      to: days.length ? days[days.length - 1] : ws,
+      days: days.length,
+      whiteDays: whiteDays,
+      blackDays: blackDays,
+      winner: whiteDays > blackDays ? 'white' : 'black',
+      best: best, worst: worst
+    };
+  }
+
   /* عدد مرات عادة أسبوعية في الأسبوع اللي فيه اليوم ده (السبت → الجمعة) */
   function weekCount(state, h, day) {
     var ws = weekStart(day);
@@ -453,7 +606,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       var d = addDays(ws, i);
       if (daysBetween(d, day) < 0) break;
       if (!isActiveOn(h, d)) continue;
-      if (state.log && state.log[d] && state.log[d][h.id] === true) n++;
+      n += progressOf(state.log && state.log[d], h);
     }
     return n;
   }
@@ -467,7 +620,12 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     schedOf: schedOf,
     isDue: isDue,
     isQuota: isQuota,
+    partsOf: partsOf,
+    partsDone: partsDone,
+    progressOf: progressOf,
+    isDone: isDone,
     activeHabits: activeHabits,
+    isActiveOn: isActiveOn,
     dayResult: dayResult,
     health: health,
     levelOf: levelOf,
@@ -477,6 +635,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     whiteStreak: whiteStreak,
     history: history,
     weekCount: weekCount,
+    weekSummary: weekSummary,
+    freezePast: freezePast,
     ALL_DAYS: ALL_DAYS,
     PRIOR_DAYS: PRIOR_DAYS,
     PRIOR_HEALTH: PRIOR_HEALTH
@@ -494,7 +654,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
   var L = window.WolvesLogic;
   var KEY = 'wolves.state.v1';
-  var CLIP_CACHE = 'wolves-clips-v1';
   var WEB_VERSION = window.__WEB_VERSION__ || 0;
 
   /* ================= الجلسة والحالة ================= */
@@ -508,10 +667,29 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return { versionName: 'web', versionCode: 0, baseUrl: '' };
   })();
 
+  var ui = { tab: 'battle', form: null, habitLog: null, saveError: false, brokenData: false, hourWarn: false };
   var state = load();
-  var ui = { tab: 'battle', form: null };
+  try { L.freezePast(state, today()); } catch (e) {}
 
   function today() { return L.dayKey(new Date(), state.dayStartHour); }
+
+  /* الوقت الباقي لحد ما اليوم يقفل (نفس الساعة اللي في الإعدادات) */
+  function nextBoundary() {
+    var now = new Date();
+    var b = new Date(now.getFullYear(), now.getMonth(), now.getDate(), state.dayStartHour | 0, 0, 0, 0);
+    if (b.getTime() <= now.getTime()) b.setDate(b.getDate() + 1);
+    return b.getTime();
+  }
+  function dayLeftMs() {
+    var ms = nextBoundary() - Date.now();
+    return ms > 0 ? ms : 0;
+  }
+  function fmtLeft(ms) {
+    var mins = Math.ceil(Math.max(0, ms) / 60000);   /* بنقرّب لفوق عشان الوقت مايبانش ناقص */
+    var h = Math.floor(mins / 60), m = mins % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+  function leftText(ms) { return ms < 60000 ? 'خلص اليوم' : fmtLeft(ms); }
   function uid() { return 'h' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
 
   function blankState() {
@@ -522,27 +700,90 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       habits: [],
       log: {},
       fought: {},
-      manifest: null,
-      clipsStatus: { have: 0, total: 0, syncing: false, lastSync: 0 }
+      frozen: {},
+      reminderHour: 23
     };
   }
 
-  function load() {
-    var s = null;
-    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
-    if (!s || !s.habits) s = blankState();
+  /* كل تصليح لشكل البيانات في مكان واحد، سواء جت من التخزين أو من نسخة احتياطية */
+  function normalize(s) {
+    if (!s || typeof s !== 'object') s = blankState();
     if (!s.fought) s.fought = {};
+    if (!s.frozen) s.frozen = {};
     if (typeof s.dayStartHour !== 'number') s.dayStartHour = 8;
+    if (typeof s.reminderHour !== 'number') s.reminderHour = 23;
     if (!s.startOn) s.startOn = today();
     (s.habits || []).forEach(function (h) {
       if (!h.sched) h.sched = { mode: 'days', days: [0, 1, 2, 3, 4, 5, 6] };
+      if (!(h.parts >= 1)) h.parts = 1;
     });
+    return s;
+  }
+
+  function load() {
+    var s = null, raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) {}
+    try { s = JSON.parse(raw || 'null'); } catch (e) { s = null; }
+    if (raw && (!s || !s.habits)) {
+      /* البيانات موجودة بس مش مقروءة: بنسيب نسخة منها وبانر للمستخدم، ومش بنمسح حاجة */
+      try { localStorage.setItem(KEY + '.broken.' + Date.now(), raw); } catch (e) {}
+      ui.brokenData = true;
+    }
+    if (!s || !s.habits) s = blankState();
+    s = normalize(s);
     if (/demo=1/.test(location.search) && !localStorage.getItem(KEY)) seedDemo(s);
     return s;
   }
 
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    var ok = true;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { ok = false; ui.saveError = true; }
+    if (ok) ui.saveError = false;
+    /* بتتنادى من القشرة لما ملف النسخة الاحتياطية يتقرا */
+  window.__wolvesBackupReady = function () {
+    var txt = '';
+    try { txt = (window.WolvesShell && window.WolvesShell.takeBackup) ? window.WolvesShell.takeBackup() : ''; } catch (e) {}
+    if (!txt) return;
+    var obj = null;
+    try { obj = JSON.parse(txt); } catch (e) {}
+    if (!obj || !obj.habits) { toast('الملف مش نسخة صالحة'); return; }
+    if (!confirm('استرجاع نسخة فيها ' + obj.habits.length + ' عادة و' + Object.keys(obj.log || {}).length + ' يوم؟ البيانات الحالية هتتبدل.')) return;
+    state = normalize(obj);
+    ui.form = null;
+    ui.habitLog = null;
+    try { L.freezePast(state, today()); } catch (e) {}
+    save();
+    render();
+    toast('اترجعت النسخة');
+  };
+
+  pushReminder();
+    return ok;
+  }
+
+  /* بنبلّغ القشرة بحالة التنبيه: هل فيه عادات ناقصة النهارده، والساعة اللي اليوم بيقفل فيها */
+  var lastReminder = '';
+  function pushReminder() {
+    try {
+      if (!window.WolvesShell || !window.WolvesShell.setReminder) return;
+      var t = today();
+      var items = todayItems(t);
+      var log = state.log[t] || {};
+      var left = 0;
+      items.due.forEach(function (h) { if (!L.isDone(log, h)) left++; });
+      items.quota.forEach(function (q) { if (!L.isDone(log, q.h)) left++; });
+      var hour = state.reminderHour | 0;
+      var close = state.dayStartHour | 0;
+      var two = function (n) { return (n < 10 ? '0' : '') + n; };
+      var txt = left > 0
+        ? ('فاضل ' + left + (left === 1 ? ' عادة' : ' عادات') + ' لسه ما اتسجلتش النهارده. اليوم بيقفل الساعة ' + two(close) + ':00')
+        : '';
+      var payload = JSON.stringify({ hour: hour, close: close, pending: left > 0, text: txt });
+      if (payload === lastReminder) return;
+      lastReminder = payload;
+      window.WolvesShell.setReminder(payload);
+    } catch (e) {}
   }
 
   function seedDemo(s) {
@@ -591,11 +832,15 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
   function schedText(h) {
     var sc = L.schedOf(h);
-    if (sc.mode === 'quota') return sc.perWeek + ' مرات في الأسبوع';
-    if (sc.days.length === 7) return 'كل يوم';
-    if (sc.days.length === 1) return 'كل ' + DAY_NAMES[sc.days[0]];
-    return sc.days.slice().sort(function (a, b) { return DAY_ORDER.indexOf(a) - DAY_ORDER.indexOf(b); })
+    var base;
+    if (sc.mode === 'quota') base = sc.perWeek + ' مرات في الأسبوع';
+    else if (sc.days.length === 7) base = 'كل يوم';
+    else if (sc.days.length === 1) base = 'كل ' + DAY_NAMES[sc.days[0]];
+    else base = sc.days.slice().sort(function (a, b) { return DAY_ORDER.indexOf(a) - DAY_ORDER.indexOf(b); })
       .map(function (d) { return DAY_NAMES[d]; }).join('، ');
+    var n = L.partsOf(h);
+    if (n > 1) base += ' · ' + n + ' أجزاء';
+    return base;
   }
 
   function todayItems(t) {
@@ -607,6 +852,39 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       else if (sc.days.indexOf(L.weekdayOf(t)) >= 0) due.push(h);
     });
     return { due: due, quota: quota };
+  }
+
+  /* الأرقام بتتحسب بالكسور بالظبط، والتقريب للعرض بس */
+  function fmtNum(x) {
+    var r = Math.round(x * 10) / 10;
+    return r % 1 === 0 ? String(Math.round(r)) : String(r);
+  }
+
+  /* تقريب متسق: أبيض + أسود = الإجمالي بعد التقريب، والفرق بيطلع من نفس الأرقام */
+  function dayNums(r) {
+    var w = Math.round(r.white);
+    var tot = Math.round(r.white + r.black);
+    var b = tot - w;
+    return { w: w, b: b, sc: w - b };
+  }
+
+  function partHint(parts, weight) {
+    var n = Math.max(1, Math.min(20, Math.round(parts || 1)));
+    if (n <= 1) return 'العادة مرة واحدة في اليوم';
+    var per = (Math.abs(+weight) || 1) / n;
+    return 'كل جزء بياخد ' + fmtNum(Math.round(per * 100) / 100) + ' من الوزن';
+  }
+
+  function partCtl(h, log) {
+    var n = L.partsOf(h), c = L.partsDone(log, h);
+    if (n <= 1) {
+      return '<button class="check' + (c >= 1 ? ' on' : '') + '" data-act="toggle" data-id="' + esc(h.id) + '" aria-label="تسجيل">✓</button>';
+    }
+    return '<span class="parts">' +
+      '<button class="stepbtn sm" data-act="part" data-v="-1" data-id="' + esc(h.id) + '"' + (c <= 0 ? ' disabled' : '') + ' aria-label="ناقص">−</button>' +
+      '<span class="val">' + c + '/' + n + '</span>' +
+      '<button class="stepbtn sm" data-act="part" data-v="1" data-id="' + esc(h.id) + '"' + (c >= n ? ' disabled' : '') + ' aria-label="زائد">+</button>' +
+      '</span>';
   }
 
   function syncForm() {
@@ -694,16 +972,39 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return top.concat(bot.reverse()).join(' ');
   }
 
+  /* شعاع متحرك على طريقة الأنمي: قلب مضيء بينبض، هالة حواليه، وشرر بيتطاير.
+     شدة الشعاع وعرضه بيزيدوا مع مستوى صاحبه. */
   function beamPath(from, to, level, kind) {
-    var col = kind === 'white' ? '#9cc4ff' : '#ff8a8a';
-    var w = 1.15 + (level || 1) * 0.55;
-    return '<g>' +
-      '<polygon points="' + ribbon(from, to, w * 2.3, w * 0.85) + '" fill="url(#beam' + kind + ')" opacity=".2"/>' +
-      '<polygon points="' + ribbon(from, to, w * 1.25, w * 0.5) + '" fill="url(#beam' + kind + ')" opacity=".7"/>' +
-      '<polygon points="' + ribbon(from, to, w * 0.45, w * 0.16) + '" fill="' + col + '" opacity=".9"/>' +
-      '<circle cx="' + from.x.toFixed(1) + '" cy="' + from.y.toFixed(1) + '" r="' + (2.2 + w * 0.22).toFixed(1) +
-        '" fill="' + col + '" opacity=".4"/>' +
+    var col = kind === 'white' ? '#dbe8ff' : '#ffd6d6';
+    var w = 1.7 + (level || 1) * 0.85;
+    var fx = from.x.toFixed(1), fy = from.y.toFixed(1);
+    return '<g class="beam">' +
+      '<polygon class="beam-halo" points="' + ribbon(from, to, w * 1.7, w * 1.12) + '" fill="url(#beam' + kind + ')" filter="url(#soft)"/>' +
+      '<polygon class="beam-mid" points="' + ribbon(from, to, w * 0.95, w * 0.6) + '" fill="url(#beam' + kind + ')" opacity=".75"/>' +
+      '<polygon class="beam-core pulse" points="' + ribbon(from, to, w * 0.7, w * 0.42) + '" fill="' + col + '" opacity="0"/>' +
+      '<polygon class="beam-core" points="' + ribbon(from, to, w * 0.42, w * 0.26) + '" fill="#ffffff"/>' +
+      '<circle class="mouth-glow" cx="' + fx + '" cy="' + fy + '" r="' + (6 + w * 1.1).toFixed(1) +
+        '" fill="url(#mouth' + kind + ')"/>' +
+      '<circle cx="' + fx + '" cy="' + fy + '" r="' + (1.6 + w * 0.24).toFixed(1) + '" fill="#ffffff" opacity=".95"/>' +
       '</g>';
+  }
+
+  /* شرر بيتطاير من نقطة — الحجم والعدد بيكبروا مع القوة */
+  function sparksAt(x, y, level, kind) {
+    var n = 6 + Math.max(1, Math.min(4, level || 1));
+    var spread = 6 + (level || 1) * 1.8;
+    var col = kind === 'white' ? '#eaf2ff' : '#ffe0e0';
+    var g = '<g class="sparks">';
+    for (var i = 0; i < n; i++) {
+      var a = (Math.PI * 2 / n) * i + (i % 2 ? 0.4 : -0.2);
+      var d = spread * (0.7 + ((i * 37) % 11) / 11 * 0.6);
+      var dx = Math.cos(a) * d, dy = Math.sin(a) * d - 1.5;
+      var delay = ((i * 173) % 900) / 1000;
+      g += '<circle class="spark" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' +
+        (0.9 + (i % 3) * 0.34).toFixed(2) + '" fill="' + col + '" style="--dx:' + dx.toFixed(1) +
+        'px;--dy:' + dy.toFixed(1) + 'px;animation-delay:' + delay.toFixed(2) + 's"/>';
+    }
+    return g + '</g>';
   }
 
   /* وميض الخبطة عند وش الأضعف — بيظهر بس بعد ما يدوس «ابدأ القتال» */
@@ -746,8 +1047,10 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var ax = (typeof e === 'object' && typeof e.ax === 'number') ? e.ax : 1;
     var ay = (typeof e === 'object' && typeof e.ay === 'number') ? e.ay : MOUTH_FRAC;
     return {
-      markup: '<image href="' + esc(src) + '" x="0" y="0" width="118" height="112" ' +
-        'preserveAspectRatio="xMidYMax meet" />',
+      markup: '<image class="wolfimg" href="' + esc(src) + '" x="0" y="0" width="118" height="112" ' +
+        'preserveAspectRatio="xMidYMax meet" />' +
+        /* لو الصورة مش موجودة في الحزمة: الرسم الاحتياطي بيبان مكانها */
+        '<g class="wolffallback" opacity="0">' + wolfBody(level, kind) + '</g>',
       nose: { x: dx + dw * ax, y: dy + dh * ay }
     };
   }
@@ -765,8 +1068,13 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var defs = '<defs>' +
       '<radialGradient id="aurawhite"><stop offset="0" stop-color="#5b8dff" stop-opacity=".5"/><stop offset="1" stop-color="#5b8dff" stop-opacity="0"/></radialGradient>' +
       '<radialGradient id="aurablack"><stop offset="0" stop-color="#ff3b3b" stop-opacity=".45"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient>' +
-      '<linearGradient id="beamwhite" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#eaf2ff" stop-opacity=".95"/><stop offset="1" stop-color="#5b8dff" stop-opacity="0"/></linearGradient>' +
-      '<linearGradient id="beamblack" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe3e3" stop-opacity=".95"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="beamwhite" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6f9bff" stop-opacity=".35"/><stop offset=".55" stop-color="#a8c8ff" stop-opacity=".85"/><stop offset="1" stop-color="#ffffff" stop-opacity="1"/></linearGradient>' +
+      '<linearGradient id="beamblack" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff6b6b" stop-opacity=".35"/><stop offset=".55" stop-color="#ffa3a3" stop-opacity=".85"/><stop offset="1" stop-color="#fff2f2" stop-opacity="1"/></linearGradient>' +
+      '<radialGradient id="mouthwhite"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".45" stop-color="#a9c8ff" stop-opacity=".55"/><stop offset="1" stop-color="#5b8dff" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="mouthblack"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset=".45" stop-color="#ff9c9c" stop-opacity=".5"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="clashwhite"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset=".4" stop-color="#bcd4ff" stop-opacity=".45"/><stop offset="1" stop-color="#5b8dff" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="clashblack"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset=".4" stop-color="#ffc0c0" stop-opacity=".45"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient>' +
+      '<filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.5"/></filter>' +
       '</defs>';
     var ground = '<ellipse cx="150" cy="112" rx="142" ry="9" fill="#0a0d13"/>';
     /* بعد القتال: شعاع الأقوى بيكمّل لحد بق الأضعف؛ قبل كده الاتنين بيقفوا عند نقطة الالتقاء */
@@ -783,72 +1091,19 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var order = (lvs.blackLevel > lvs.whiteLevel) ? [black, white] : [white, black];
     var hit = '';
     if (beams && !fought) {
-      hit = '<circle cx="' + meet.x.toFixed(1) + '" cy="' + meet.y.toFixed(1) + '" r="2.6" fill="#dfe7f5" opacity=".5"/>' +
-            '<circle cx="' + meet.x.toFixed(1) + '" cy="' + meet.y.toFixed(1) + '" r="5.5" fill="none" stroke="#c9d6ee" stroke-width=".8" opacity=".28"/>';
+      /* نقطة الالتقاء: وميض ضوء ناعم + شرر، من غير أي دايرة */
+      var sp = Math.max(lvs.whiteLevel, lvs.blackLevel);
+      var ck = lvs.whiteLevel >= lvs.blackLevel ? 'white' : 'black';
+      var cw = 9 + sp * 1.9;
+      hit = '<circle class="clash-glow" cx="' + meet.x.toFixed(1) + '" cy="' + meet.y.toFixed(1) + '" r="' +
+            cw.toFixed(1) + '" fill="url(#clash' + ck + ')"/>' +
+            sparksAt(meet.x, meet.y, sp, ck);
     }
     if (beams && fought) {
-      if (lvs.whiteLevel > lvs.blackLevel) hit = impactAt(mouthB.x + 1, 'white', mouthB.y);
-      else if (lvs.blackLevel > lvs.whiteLevel) hit = impactAt(mouthW.x - 1, 'black', mouthW.y);
+      if (lvs.whiteLevel > lvs.blackLevel) hit = impactAt(mouthB.x + 1, 'white', mouthB.y) + sparksAt(mouthB.x, mouthB.y, lvs.whiteLevel, 'white');
+      else if (lvs.blackLevel > lvs.whiteLevel) hit = impactAt(mouthW.x - 1, 'black', mouthW.y) + sparksAt(mouthW.x, mouthW.y, lvs.blackLevel, 'black');
     }
     return '<svg viewBox="0 0 300 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + defs + ground + order[0] + order[1] + hit + '</svg>';
-  }
-
-  /* ================= رسم الذئاب (شيت المراجعة) ================= */
-
-  function wolfSVG(side, stage, wounds) {
-    var isWhite = side === 'white';
-    var fur = isWhite ? '#e8efff' : '#39404f';
-    var fur2 = isWhite ? '#b3c3e2' : '#20252f';
-    var fur3 = isWhite ? '#cdd9f0' : '#2a303c';
-    var eye = isWhite ? '#5b8dff' : '#ff3b3b';
-    var gid = 'wg' + side + stage + (wounds ? 'w' : '');
-    var st = Math.max(1, Math.min(10, stage || 1));
-    var scale = 0.74 + st * 0.03;
-    var drop = 18 - st * 1.5;
-    var tilt = st <= 2 ? -16 : st <= 4 ? -9 : st <= 6 ? -4 : 0;
-    var glow = 0.16 + st * 0.055;
-    var o = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">';
-    o += '<defs><radialGradient id="' + gid + '"><stop offset="0" stop-color="' + eye +
-      '" stop-opacity="' + glow.toFixed(2) + '"/><stop offset="1" stop-color="' + eye + '" stop-opacity="0"/></radialGradient></defs>';
-    o += '<circle cx="50" cy="52" r="48" fill="url(#' + gid + ')"/>';
-    if (st >= 8) o += '<circle cx="50" cy="52" r="41" fill="none" stroke="' + eye + '" stroke-opacity=".2" stroke-width="1.1"/>';
-    if (st >= 9) o += '<circle cx="50" cy="52" r="34" fill="none" stroke="' + eye + '" stroke-opacity=".14" stroke-width="1.1"/>';
-    o += '<g transform="translate(0,' + drop.toFixed(1) + ') rotate(' + tilt + ' 50 60) scale(' + scale.toFixed(2) + ')" transform-origin="50 60">';
-    o += '<path d="M24 99 Q26 68 40 58 L50 54 L60 58 Q74 68 76 99 Z" fill="' + fur2 + '"/>';
-    o += '<path d="M34 60 L28 72 L37 69 L33 80 L44 72 Z" fill="' + fur3 + '"/>';
-    o += '<path d="M66 60 L72 72 L63 69 L67 80 L56 72 Z" fill="' + fur3 + '"/>';
-    o += '<path d="M33 27 L26 4 L45 19 Z" fill="' + fur + '"/>';
-    o += '<path d="M67 27 L74 4 L55 19 Z" fill="' + fur + '"/>';
-    o += '<path d="M35 24 L31 11 L42 20 Z" fill="' + fur2 + '"/>';
-    o += '<path d="M65 24 L69 11 L58 20 Z" fill="' + fur2 + '"/>';
-    o += '<path d="M50 13 C60 13 68 20 69 30 C70 38 66 44 60 47 L60 52 Q50 58 40 52 L40 47 C34 44 30 38 31 30 C32 20 40 13 50 13 Z" fill="' + fur + '"/>';
-    o += '<path d="M31 33 L25 39 L31 41 L26 47 L34 47 Z" fill="' + fur3 + '"/>';
-    o += '<path d="M69 33 L75 39 L69 41 L74 47 L66 47 Z" fill="' + fur3 + '"/>';
-    o += '<path d="M50 44 L58 58 Q50 65 42 58 Z" fill="' + fur2 + '"/>';
-    o += '<path d="M50 58 L54 64 L46 64 Z" fill="#0a0c10"/>';
-    o += '<path d="M50 65 L50 69" stroke="' + fur2 + '" stroke-width="1.6" stroke-linecap="round"/>';
-    o += '<g transform="rotate(-10 42 34)"><ellipse cx="42" cy="34" rx="5" ry="2.3" fill="' + eye + '"/></g>';
-    o += '<g transform="rotate(10 58 34)"><ellipse cx="58" cy="34" rx="5" ry="2.3" fill="' + eye + '"/></g>';
-    o += '<path d="M35 27 L47 31" stroke="' + fur2 + '" stroke-width="2.4" stroke-linecap="round"/>';
-    o += '<path d="M65 27 L53 31" stroke="' + fur2 + '" stroke-width="2.4" stroke-linecap="round"/>';
-    if (st >= 7) {
-      o += '<path d="M44 56 Q50 52 56 56" stroke="' + eye + '" stroke-opacity=".75" stroke-width="1.5" fill="none"/>';
-    }
-    if (wounds) {
-      o += '<path d="M38 70 L34 84 M47 68 L45 82" stroke="#c0392b" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>';
-    }
-    o += '</g></svg>';
-    return o;
-  }
-
-  /* شيت للمراجعة البصرية: ?wolfsheet=1 */
-  function wolfSheet() {
-    var html = '<div style="padding:8px 0"><h2 style="font-size:15px;margin:6px 0">الذئب الأبيض</h2><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">';
-    for (var i = 1; i <= 10; i++) html += '<div style="text-align:center"><div style="height:110px">' + wolfSVG('white', i) + '</div><div class="tiny dim">' + i + '</div></div>';
-    html += '</div><h2 style="font-size:15px;margin:12px 0 6px">الذئب الأسود</h2><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">';
-    for (var j = 1; j <= 10; j++) html += '<div style="text-align:center"><div style="height:110px">' + wolfSVG('black', j) + '</div><div class="tiny dim">' + j + '</div></div>';
-    html += '</div><h2 style="font-size:15px;margin:12px 0 6px">الخاسر (جروح)</h2><div style="display:flex;gap:6px;height:110px">' + wolfSVG('white', 6, true) + wolfSVG('black', 6, true) + '</div></div>';
-    document.getElementById('app').innerHTML = html;
   }
 
   /* ================= الشاشات ================= */
@@ -858,6 +1113,13 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var t = today();
     var lv = L.level(state, t);
     var html = '';
+
+    if (ui.brokenData) {
+      html += '<div class="warn">البيانات اللي على الموبايل مش مقروءة. سبت نسخة منها زي ما هي، وممكن ترجّع نسخة احتياطية من الإعدادات.</div>';
+    }
+    if (ui.saveError) {
+      html += '<div class="warn red">مش قادر أحفظ على الموبايل. المساحة ممكن تكون امتلت — اعمل نسخة احتياطية من الإعدادات.</div>';
+    }
 
     html += '<div class="top"><div class="date">' + esc(fmtDate(t)) + '</div>' +
       '<div class="lvl">الشكل <b>' + lv.level + '</b><span class="tiny dim">' +
@@ -870,6 +1132,21 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
     app.innerHTML = html;
     app.appendChild(navEl());
+    hookWolfImages();
+  }
+
+  /* لو صورة الشكل ما اتحملتش (مش في الحزمة ولا في النت) نعرض الرسم الاحتياطي */
+  function hookWolfImages() {
+    var imgs = document.querySelectorAll('.scene image.wolfimg');
+    for (var i = 0; i < imgs.length; i++) {
+      (function (img) {
+        var fb = img.nextElementSibling;
+        img.addEventListener('error', function () {
+          img.setAttribute('opacity', '0');
+          if (fb) fb.setAttribute('opacity', '1');
+        });
+      })(imgs[i]);
+    }
   }
 
   function viewBattle(t, lv) {
@@ -882,24 +1159,35 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var out = '';
 
     out += '<div class="arena">';
+    var leftMs = dayLeftMs();
+    out += '<div class="dayleft' + (leftMs < 60000 ? ' done' : '') + '" title="الوقت الباقي لحد ما اليوم يقفل">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>' +
+      '<path d="M12 7v5.2l3.4 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
+      '<span id="dayleft">' + leftText(leftMs) + '</span></div>';
     out += '<div class="scene">' + sceneSVG(lvs, fought) + '</div>';
     out += '<div class="row">';
 
+    var wp = Math.round(lvs.whiteHealth * 100), bp = 100 - wp;
+    var stk = L.whiteStreak(state, t);
     out += '<div class="fighter white"><div class="name">الذئب الأبيض</div>' +
       '<div class="stage">الشكل ' + lvs.whiteLevel + ' من ٥</div>' +
-      '<div class="hpbar"><i style="width:' + Math.round(lvs.whiteHealth * 100) + '%"></i></div></div>';
+      '<div class="pct">' + wp + '%</div>' +
+      '<div class="streak">' + (stk > 0 ? stk + ' أيام ورا بعض' : 'لسه مفيش سلسلة') + '</div>' +
+      '<div class="hpbar"><i style="width:' + wp + '%"></i></div></div>';
 
-    var sc = total ? (r.score > 0 ? '+' + r.score : String(r.score)) : '—';
+    var dn = dayNums(r);
+    var sc = total ? (dn.sc > 0 ? '+' + dn.sc : String(dn.sc)) : '—';
     out += '<div class="vs"><div class="word">ضد</div><div class="score">' + (fought ? esc(sc) : '؟') + '</div>' +
       '<div class="tiny dim">' + (fought ? 'فرق اليوم' : 'لسه') + '</div></div>';
 
     out += '<div class="fighter black"><div class="name">الذئب الأسود</div>' +
       '<div class="stage">الشكل ' + lvs.blackLevel + ' من ٥</div>' +
-      '<div class="hpbar"><i style="width:' + Math.round(lvs.blackHealth * 100) + '%"></i></div></div>';
+      '<div class="pct">' + bp + '%</div>' +
+      '<div class="hpbar"><i style="width:' + bp + '%"></i></div></div>';
 
     out += '</div>';
 
-    var wb = 'أبيض ' + r.white + ' / أسود ' + r.black;
+    var wb = 'أبيض ' + dn.w + ' / أسود ' + dn.b;
     if (!state.habits.length) {
       out += '<div class="result none">لسه مفيش عادات. ضيف عاداتك الأول.</div>';
     } else if (!total) {
@@ -911,7 +1199,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     } else if (r.score < 0) {
       out += '<div class="result black">الأسود كسب النهارده · ' + wb + '</div>';
     } else {
-      out += '<div class="result black">تعادل ' + r.white + ' = ' + r.black + ' — والتعادل بيتحسب للأسود</div>';
+      out += '<div class="result black">تعادل ' + dn.w + ' = ' + dn.b + ' — والتعادل بيتحسب للأسود</div>';
     }
     if (fought && total && !r.logged) {
       out += '<div class="tiny dim" style="text-align:center;margin-top:6px">لسه مسجلتش النهارده — العادات اللي ما اتعملتش بتروح للأسود.</div>';
@@ -924,8 +1212,9 @@ input[type=range]{width:100%;accent-color:var(--gold)}
         ? '<button class="btn ghost" data-act="fight" disabled>المعركة خلصت النهارده</button>'
         : '<button class="btn" data-act="fight">ابدأ القتال</button>';
     }
-    out += '<div class="tiny dim" style="text-align:center;margin:10px 4px 2px">' +
-      (fought ? 'الأقوى وصل شعاعه للتاني.' : 'كل شعاع بيطول على حسب مستوى صاحبه — لسه محدش خبط التاني.') + '</div>';
+    if (fought) {
+      out += '<div class="tiny dim" style="text-align:center;margin:10px 4px 2px">الأقوى وصل شعاعه للتاني.</div>';
+    }
 
     out += '<div class="sec"><h2>عادات النهارده</h2>' +
       '<span class="link" data-act="tab" data-tab="habits">تعديل العادات</span></div>';
@@ -937,27 +1226,28 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     } else {
       out += '<div class="tiny dim" style="margin:-2px 2px 10px">علّم على اللي عملته. العادة السيئة اللي بتعلّمها بتدي وزنها للأسود.</div>';
       items.due.forEach(function (h) {
-        var on = log[h.id] === true;
+        var on = L.isDone(log, h);
         out += '<div class="habit ' + (h.type === 'bad' ? 'bad' : 'good') + (on ? ' done' : '') + '">' +
           '<span class="dot"></span>' +
           '<span class="hname">' + esc(h.name) + '</span>' +
           '<span class="w">' + (h.type === 'bad' ? '−' : '+') + h.weight + '</span>' +
-          '<button class="check' + (on ? ' on' : '') + '" data-act="toggle" data-id="' + esc(h.id) + '" aria-label="تسجيل">✓</button></div>';
+          partCtl(h, log) + '</div>';
       });
       items.quota.forEach(function (q) {
         var h = q.h;
-        var on = log[h.id] === true;
+        var on = L.isDone(log, h);
         out += '<div class="habit ' + (h.type === 'bad' ? 'bad' : 'good') + (on ? ' done' : '') + '">' +
           '<span class="dot"></span>' +
-          '<span class="hname">' + esc(h.name) + ' <span class="tiny dim">(' + q.done + '/' + q.per + ' الأسبوع ده)</span></span>' +
+          '<span class="hname">' + esc(h.name) + ' <span class="tiny dim">(' + fmtNum(q.done) + '/' + q.per + ' الأسبوع ده)</span></span>' +
           '<span class="w">' + (h.type === 'bad' ? '−' : '+') + h.weight + '</span>' +
-          '<button class="check' + (on ? ' on' : '') + '" data-act="toggle" data-id="' + esc(h.id) + '" aria-label="تسجيل">✓</button></div>';
+          partCtl(h, log) + '</div>';
       });
     }
     return out;
   }
 
   function viewHabits() {
+    if (ui.habitLog) return viewHabitLog(ui.habitLog);
     var out = '';
     if (ui.form) {
       var f = ui.form;
@@ -988,6 +1278,11 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       out += '<div class="field"><span>الوزن (قد إيه العادة دي مهمة)</span><div class="wrow">' +
         '<input type="range" id="f-weight" min="1" max="10" step="1" value="' + f.weight + '">' +
         '<span class="val" id="f-weight-val">' + f.weight + '</span></div></div>';
+      out += '<div class="field"><span>أجزاء في اليوم</span><div class="wrow">' +
+        '<button class="stepbtn" data-act="fparts" data-v="-1">−</button>' +
+        '<span class="val" id="f-parts-val">' + f.parts + '</span>' +
+        '<button class="stepbtn" data-act="fparts" data-v="1">+</button>' +
+        '<span class="tiny dim" id="f-parts-hint">' + partHint(f.parts, f.weight) + '</span></div></div>';
       out += '<button class="btn" data-act="savehabit">حفظ</button>';
       out += '<button class="btn ghost" data-act="cancelhabit" style="margin-top:8px">إلغاء</button>';
       out += '</div>';
@@ -1003,7 +1298,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       out += '<div class="habit ' + (h.type === 'bad' ? 'bad' : 'good') + '">' +
         '<span class="dot"></span>' +
         '<span class="hname wrap">' + esc(h.name) +
-        '<small class="tiny dim">' + esc(schedText(h)) + '</small></span>' +
+        '<small class="tiny dim">' + esc(schedText(h)) + ' · <span class="link" data-act="habitlog" data-id="' + esc(h.id) + '">السجل</span></small></span>' +
         '<span class="w">' + (h.type === 'bad' ? '−' : '+') + h.weight + '</span>' +
         '<button class="check" data-act="edithabit" data-id="' + esc(h.id) + '" style="font-size:14px;color:#94a0b8">✎</button>' +
         '<button class="check" data-act="delhabit" data-id="' + esc(h.id) + '" style="font-size:14px;color:#ff8a8a">✕</button>' +
@@ -1012,18 +1307,92 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return out;
   }
 
+  /* سجل عادة واحدة: تاريخ كل يوم، اتعملت ولا لأ، وكام جزء لو متقسمة */
+  function viewHabitLog(hid) {
+    var h = state.habits.filter(function (x) { return x.id === hid; })[0];
+    if (!h) { ui.habitLog = null; return viewHabits(); }
+    var t = today();
+    var n = L.partsOf(h);
+    var from = h.createdOn || t;
+    var days = [];
+    var d = t, guard = 0;
+    while (guard++ < 60 && L.daysBetween(from, d) >= 0) {
+      var log = state.log[d] || {};
+      var c = L.partsDone(log, h);
+      var due = L.isDue(h, d) && L.isActiveOn(h, d);
+      days.push({ day: d, parts: c, due: due, has: Object.prototype.hasOwnProperty.call(log, h.id) });
+      d = L.addDays(d, -1);
+    }
+
+    var full = 0, partial = 0, missed = 0, partsSum = 0, partsPossible = 0;
+    days.forEach(function (x) {
+      if (!x.due) return;
+      partsPossible += n;
+      partsSum += x.parts;
+      if (x.parts >= n) full++;
+      else if (x.parts > 0) partial++;
+      else missed++;
+    });
+
+    var out = '<div class="sec"><h2>' + esc(h.name) + '</h2>' +
+      '<span class="link" data-act="closehabitlog">رجوع</span></div>';
+
+    out += '<div class="card small dim">' +
+      'النوع: ' + (h.type === 'bad' ? 'سيئة (للأسود)' : 'حسنة (للأبيض)') +
+      ' · الوزن ' + Math.abs(+h.weight || 1) +
+      (n > 1 ? ' · ' + n + ' أجزاء (كل جزء ' + fmtNum(Math.round((Math.abs(+h.weight || 1) / n) * 100) / 100) + ')' : '') +
+      '<br>' + esc(schedText(h)) +
+      '<br><br>أيام مجدولة: ' + (full + partial + missed) +
+      ' · اتعملت كاملة: ' + full +
+      ' · جزئي: ' + partial +
+      ' · فاتت: ' + missed +
+      (n > 1 ? '<br>الأجزاء: ' + fmtNum(partsSum) + ' من ' + fmtNum(partsPossible) : '') +
+      '</div>';
+
+    out += '<div class="sec"><h2>اليوم بيوم</h2><span class="tiny dim">' + days.length + ' يوم</span></div>';
+    days.forEach(function (x) {
+      var state1, cls;
+      if (!x.due) { state1 = 'مش مجدول'; cls = 'dim'; }
+      else if (x.parts >= n) { state1 = 'اتعملت'; cls = 'white'; }
+      else if (x.parts > 0) { state1 = 'جزئي'; cls = 'mid'; }
+      else if (x.day === t) { state1 = 'لسه'; cls = 'dim'; }   /* النهارده لسه ما خلصش */
+      else { state1 = 'فاتت'; cls = 'black'; }
+      out += '<div class="dayrow"><div class="d">' + esc(fmtDate(x.day)) +
+        (x.day === t ? ' <span class="tiny dim">النهارده</span>' : '') +
+        '</div><span class="badge ' + cls + '">' + state1 +
+        (x.due && n > 1 ? ' ' + x.parts + '/' + n : '') + '</span></div>';
+    });
+    return out;
+  }
+
   function viewHistory(t) {
     var rows = L.history(state, t, 60);
-    var out = '<div class="sec"><h2>السجل</h2><span class="tiny dim">' + rows.length + ' يوم</span></div>';
+    var wk = L.weekSummary(state, t);
+    var out = '<div class="sec"><h2>الأسبوع ده</h2><span class="tiny dim">من ' + esc(fmtDate(wk.from)) + '</span></div>';
+    out += '<div class="card week ' + wk.winner + '">' +
+      '<div class="wtitle">' + (wk.winner === 'white' ? 'الأبيض كاسب الأسبوع' : 'الأسود كاسب الأسبوع') + '</div>' +
+      '<div class="tiny dim">' + (wk.whiteDays + wk.blackDays) + ' يوم متسجل · أبيض ' + wk.whiteDays + ' / أسود ' + wk.blackDays + '</div>';
+    if (wk.best) {
+      out += '<div class="wrow2"><span class="k">أكتر عادة بتكسبك</span><span class="v">' + esc(wk.best.name) +
+        ' <b>+' + fmtNum(Math.round(wk.best.white * 10) / 10) + '</b></span></div>';
+    }
+    if (wk.worst) {
+      out += '<div class="wrow2"><span class="k">أكتر عادة بتخسّرك</span><span class="v">' + esc(wk.worst.name) +
+        ' <b>−' + fmtNum(Math.round(wk.worst.black * 10) / 10) + '</b></span></div>';
+    }
+    out += '</div>';
+
+    out += '<div class="sec"><h2>السجل</h2><span class="tiny dim">' + rows.length + ' يوم</span></div>';
     if (!rows.length) return out + '<div class="card dim small">مفيش أيام متسجلة لسه.</div>';
     rows.forEach(function (r) {
       var label = r.outcome === 'white' ? 'أبيض' : 'أسود';
       var cls = r.outcome;
-      var sc = r.score > 0 ? '+' + r.score : String(r.score);
+      var hn = dayNums(r);
+      var sc = hn.sc > 0 ? '+' + hn.sc : String(hn.sc);
       out += '<div class="dayrow"><div class="d">' + esc(fmtDate(r.day)) +
         '<small>' + (r.day === t ? 'النهارده' : r.logged ? 'متسجل' : 'من غير تسجيل') +
         ' · مجدول ' + r.scheduled + (r.quotaDone ? ' + أسبوعي' : '') +
-        ' · أبيض ' + r.white + ' / أسود ' + r.black + '</small></div>' +
+        ' · أبيض ' + hn.w + ' / أسود ' + hn.b + '</small></div>' +
         '<span class="badge ' + cls + '">' + label + ' ' + esc(sc) + '</span></div>';
     });
     return out;
@@ -1038,6 +1407,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       'شكل الذئب من ١ لـ ٥ بيجي من نسبة نجاحك في كل الأيام اللي عدت من أول يوم، مش من يوم واحد، وكل ٢٠٪ من الصحة شكل. البداية محسوبة كأن فيه يومين بصحة ٣٠٪ عشان أول يوم نجاح ما يطيّرش المستوى لآخره. اليوم الحالي بيتحسب بعد ما يخلص (الساعة ' + state.dayStartHour + ':00).' +
       '<br><br>شكل الذئب = ١ + (صحته ÷ ٢٠٪): ٠–٢٠٪ شكل ١، و٨٠–١٠٠٪ شكل ٥.' +
       '<br><br>كل عادة ليها تكرار: كل يوم، أيام محددة، أو عدد مرات في الأسبوع. اليوم اللي مش من ضمن جدول العادة مابيتحسبش عليها لا لصالحك ولا عليك، والعادة الأسبوعية بتتحسب على الأسبوع كله بعد ما يخلص.' +
+      '<br><br>ولو العادة ليها أجزاء (مثلاً ٢٠ صفحة على ٤ مرات)، كل جزء بيدي الجزء بتاعه من الوزن بالظبط (الوزن ÷ عدد الأجزاء)، والحساب جواه بالكسور والتقريب للعرض بس.' +
       '</div>';
 
     out += '<div class="sec"><h2>بداية اليوم</h2></div>';
@@ -1048,6 +1418,20 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     }
     out += '</select></div></div>';
 
+    out += '<div class="sec"><h2>التنبيه</h2></div>';
+    out += '<div class="card"><div class="field" style="margin:0"><span>ساعة التنبيه</span>' +
+      '<select data-act="setreminder">';
+    for (var rh = 0; rh < 24; rh++) {
+      out += '<option value="' + rh + '"' + (rh === (state.reminderHour | 0) ? ' selected' : '') + '>' + (rh < 10 ? '0' : '') + rh + ':00</option>';
+    }
+    out += '</select></div><div class="tiny dim" style="margin-top:8px">بينبّهك في الوقت ده بس لو فيه عادة لسه ما اتسجلتش، ولو اليوم قفل قبله مفيش تنبيه.</div></div>';
+
+    out += '<div class="sec"><h2>نسخة احتياطية</h2></div>';
+    out += '<div class="card small">' +
+      '<div class="dim">احفظ كل بياناتك في ملف، أو رجّع نسخة قديمة.</div>' +
+      '<button class="btn" data-act="exportbackup" style="margin-top:10px">حفظ نسخة</button>' +
+      '<button class="btn ghost" data-act="importbackup" style="margin-top:8px">استرجاع نسخة</button>' +
+      '</div>';
 
     out += '<div class="sec"><h2>التحديث</h2></div>';
     out += '<div class="card small">';
@@ -1099,6 +1483,23 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
   /* ================= الأحداث ================= */
 
+  /* العدّاد بيتحدث لوحده كل ثانية، ولما اليوم يخلص بيعيد رسم الشاشة */
+  var tickDay = null;
+  function tickLeft() {
+    var t = today();
+    if (tickDay && tickDay !== t) { tickDay = t; render(); return; }
+    tickDay = t;
+    var el = document.getElementById('dayleft');
+    if (!el) return;
+    var ms = dayLeftMs();
+    el.textContent = leftText(ms);
+    var box = el.parentNode;
+    if (box && box.classList) box.classList.toggle('done', ms < 60000);
+  }
+  setInterval(tickLeft, 1000);
+
+  pushReminder();
+
   document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!el) return;
@@ -1130,8 +1531,19 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       toast('المعركة خلصت');
       return;
     }
+    if (act === 'habitlog') {
+      ui.habitLog = el.getAttribute('data-id');
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (act === 'closehabitlog') {
+      ui.habitLog = null;
+      render();
+      return;
+    }
     if (act === 'newhabit') {
-      ui.form = { id: null, name: '', type: 'good', weight: 5, mode: 'daily', days: [0, 1, 2, 3, 4, 5, 6], perWeek: 2 };
+      ui.form = { id: null, name: '', type: 'good', weight: 5, mode: 'daily', days: [0, 1, 2, 3, 4, 5, 6], perWeek: 2, parts: 1 };
       render();
       return;
     }
@@ -1144,7 +1556,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
           id: h.id, name: h.name, type: h.type, weight: h.weight,
           mode: sch.mode === 'quota' ? 'quota' : (sch.days.length === 7 ? 'daily' : 'days'),
           days: sch.mode === 'quota' ? [0, 1, 2, 3, 4, 5, 6] : sch.days.slice(),
-          perWeek: sch.mode === 'quota' ? sch.perWeek : 2
+          perWeek: sch.mode === 'quota' ? sch.perWeek : 2,
+          parts: L.partsOf(h)
         };
         render();
       }
@@ -1155,12 +1568,16 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       var dh = state.habits.filter(function (x) { return x.id === did; })[0];
       if (dh && confirm('تحذف عادة «' + dh.name + '»؟ الأيام القديمة هتفضل في السجل.')) {
         var day = today();
+        var created = dh.createdOn || day;
+        var sameDay = L.daysBetween(created, day) === 0;
         dh.archivedOn = day;
-        if (L.daysBetween(dh.createdOn, day) === 0) {
+        if (sameDay) {
           state.habits = state.habits.filter(function (x) { return x.id !== did; });
         }
-        save();
+        var saved = save();
         render();
+        if (saved) toast(sameDay ? 'اتشالت' : 'اتأرشفت — الأيام القديمة فضلت في السجل');
+        else toast('مش قادر أحفظ الحذف — جرّب تاني');
       }
       return;
     }
@@ -1193,6 +1610,30 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       render();
       return;
     }
+    if (act === 'fparts') {
+      if (!ui.form) return;
+      syncForm();
+      ui.form.parts = Math.max(1, Math.min(20, (ui.form.parts || 1) + (+el.getAttribute('data-v'))));
+      render();
+      return;
+    }
+    if (act === 'part') {
+      var pid = el.getAttribute('data-id');
+      var ph = state.habits.filter(function (x) { return x.id === pid; })[0];
+      if (!ph) return;
+      var pt = today();
+      if (!state.log[pt]) state.log[pt] = {};
+      var maxP = L.partsOf(ph);
+      var nv = L.partsDone(state.log[pt], ph) + (+el.getAttribute('data-v'));
+      if (nv < 0) nv = 0;
+      if (nv > maxP) nv = maxP;
+      if (nv <= 0) delete state.log[pt][ph.id];
+      else if (nv >= maxP) state.log[pt][ph.id] = true;   /* مكتملة (نفس صيغة البيانات القديمة) */
+      else state.log[pt][ph.id] = nv;
+      save();
+      render();
+      return;
+    }
     if (act === 'fper') {
       if (!ui.form) return;
       syncForm();
@@ -1214,19 +1655,44 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       } else {
         sched = { mode: 'days', days: [0, 1, 2, 3, 4, 5, 6] };
       }
+      var parts = Math.max(1, Math.min(20, Math.round(ui.form.parts || 1)));
       if (ui.form.id) {
         state.habits.forEach(function (x) {
-          if (x.id === ui.form.id) { x.name = name; x.type = ui.form.type; x.weight = weight; x.sched = sched; }
+          if (x.id === ui.form.id) { x.name = name; x.type = ui.form.type; x.weight = weight; x.sched = sched; x.parts = parts; }
         });
       } else {
         state.habits.push({
-          id: uid(), name: name, type: ui.form.type, weight: weight, sched: sched, createdOn: today()
+          id: uid(), name: name, type: ui.form.type, weight: weight, sched: sched, parts: parts, createdOn: today()
         });
       }
       ui.form = null;
       save();
       render();
       toast('اتحفظت');
+      return;
+    }
+    if (act === 'exportbackup') {
+      var json = JSON.stringify(state);
+      if (window.WolvesShell && window.WolvesShell.exportBackup) {
+        window.WolvesShell.exportBackup(json);
+      } else {
+        try {
+          var blob = new Blob([json], { type: 'application/json' });
+          var a2 = document.createElement('a');
+          a2.href = URL.createObjectURL(blob);
+          a2.download = 'wolves-backup.json';
+          a2.click();
+          toast('اتحفظت النسخة');
+        } catch (err) { toast('مش قادر أعمل نسخة هنا'); }
+      }
+      return;
+    }
+    if (act === 'importbackup') {
+      if (window.WolvesShell && window.WolvesShell.pickBackup) {
+        window.WolvesShell.pickBackup();
+      } else {
+        toast('الاسترجاع متاح جوه التطبيق بس');
+      }
       return;
     }
     if (act === 'appupdate') {
@@ -1246,15 +1712,32 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   });
 
   document.addEventListener('input', function (e) {
+    if (e.target && (e.target.id === 'f-name' || e.target.id === 'f-weight')) syncForm();
     if (e.target && e.target.id === 'f-weight') {
       var out = document.getElementById('f-weight-val');
       if (out) out.textContent = e.target.value;
+      var hint = document.getElementById('f-parts-hint');
+      if (hint && ui.form) hint.textContent = partHint(ui.form.parts, +e.target.value);
     }
   });
 
   document.addEventListener('change', function (e) {
+    if (e.target && e.target.getAttribute && e.target.getAttribute('data-act') === 'setreminder') {
+      state.reminderHour = +e.target.value || 0;
+      save();
+      render();
+      toast('التنبيه بقى الساعة ' + (state.reminderHour < 10 ? '0' : '') + state.reminderHour + ':00');
+      return;
+    }
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-act') === 'sethour') {
-      state.dayStartHour = +e.target.value || 0;
+      var newHour = +e.target.value || 0;
+      var logged = Object.keys(state.log || {}).length;
+      if (logged > 0 && newHour !== state.dayStartHour &&
+          !confirm('عندك ' + logged + ' يوم متسجل. تغيير ساعة بداية اليوم بيغيّر إزاي الأيام دي بتتحسب. تحب نكمل؟')) {
+        e.target.value = state.dayStartHour;
+        return;
+      }
+      state.dayStartHour = newHour;
       save();
       render();
       toast('بقى اليوم يبدأ ' + (state.dayStartHour < 10 ? '0' : '') + state.dayStartHour + ':00');
@@ -1263,10 +1746,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
   /* ================= التشغيل ================= */
 
-  if (/wolfsheet=1/.test(location.search)) {
-    wolfSheet();
-    return;
-  }
   render();
 })();
 
