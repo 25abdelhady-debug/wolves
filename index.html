@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f14">
+<title>لعبة الذئبين</title>
+<style>
+:root{
+  --bg:#0b0d12; --bg2:#12151d; --card:#171b25; --card2:#1e2431;
+  --line:#262d3b; --txt:#e8ecf4; --dim:#94a0b8;
+  --white:#dfe9ff; --wolfe:#5b8dff; --black:#ff5a5a; --blacke:#8b1f1f;
+  --gold:#f2c14e; --ok:#3ddc84;
+  --r:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+  font-family:"Noto Naskh Arabic","Segoe UI",Tahoma,system-ui,sans-serif;
+  font-size:16px;line-height:1.5}
+body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+#app{max-width:560px;margin:0 auto;padding:14px 14px 4px}
+h1,h2,h3{margin:0;font-weight:700}
+button{font-family:inherit;font-size:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.hidden{display:none !important}
+.dim{color:var(--dim)}
+.small{font-size:13px}
+.tiny{font-size:11px}
+
+/* ===== هيدر ===== */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.top .date{font-size:14px;color:var(--dim)}
+.lvl{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);
+  border-radius:999px;padding:5px 12px}
+.lvl b{color:var(--gold);font-size:15px}
+
+/* ===== كارت المعركة ===== */
+.arena{background:radial-gradient(120% 80% at 50% 0%,#1b2233 0%,#0d1017 70%);
+  border:1px solid var(--line);border-radius:20px;padding:12px 10px 14px;position:relative;overflow:hidden}
+.arena .row{display:flex;align-items:stretch;justify-content:space-between;gap:4px}
+.fighter{flex:1;text-align:center;min-width:0}
+.fighter .name{font-size:14px;font-weight:700;margin-bottom:2px}
+.fighter.white .name{color:var(--white)}
+.fighter.black .name{color:var(--black)}
+.fighter .stage{font-size:11px;color:var(--dim)}
+.wolfbox{height:132px;display:flex;align-items:flex-end;justify-content:center}
+.wolfbox svg{width:100%;height:100%;max-width:150px}
+.vs{display:flex;flex-direction:column;align-items:center;justify-content:center;width:56px;gap:6px}
+.vs .word{font-size:13px;color:var(--gold);font-weight:700}
+.vs .score{font-size:20px;font-weight:800}
+.hpbar{height:7px;border-radius:99px;background:#0a0c11;overflow:hidden;margin-top:6px;border:1px solid #202736}
+.hpbar>i{display:block;height:100%;border-radius:99px;transition:width .4s}
+.fighter.white .hpbar>i{background:linear-gradient(90deg,#3f6fd8,#9cc0ff)}
+.fighter.black .hpbar>i{background:linear-gradient(90deg,#8b1f1f,#ff6b6b)}
+
+.result{margin-top:12px;text-align:center;font-size:15px;font-weight:700;padding:9px;border-radius:12px;
+  background:#0f131b;border:1px solid var(--line)}
+.result.white{color:#bcd4ff;border-color:#2b4270;background:#111a2b}
+.result.black{color:#ffb3b3;border-color:#5a2222;background:#241212}
+.result.none{color:var(--dim)}
+
+.btn{display:block;width:100%;padding:14px;border-radius:14px;font-weight:800;font-size:16px;
+  background:linear-gradient(180deg,#f2c14e,#d9a52f);color:#221a05;margin-top:12px;
+  box-shadow:0 6px 18px rgba(242,193,78,.18)}
+.btn:active{transform:translateY(1px)}
+.btn.ghost{background:var(--card2);color:var(--txt);border:1px solid var(--line);box-shadow:none;font-weight:600}
+.btn:disabled{opacity:.5}
+
+/* ===== عادات اليوم ===== */
+.sec{margin:18px 0 8px;display:flex;align-items:center;justify-content:space-between}
+.sec h2{font-size:16px}
+.sec .link{font-size:13px;color:var(--gold)}
+.habit{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:11px 12px;margin-bottom:8px}
+.habit .dot{width:9px;height:9px;border-radius:99px;flex:0 0 auto}
+.habit.good .dot{background:var(--wolfe)}
+.habit.bad .dot{background:var(--black)}
+.habit .hname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.habit .w{font-size:12px;color:var(--dim);background:#0e1219;border:1px solid var(--line);
+  border-radius:8px;padding:1px 7px;flex:0 0 auto}
+.check{width:34px;height:34px;border-radius:10px;border:1.5px solid #33405a;background:#0d1118;
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto;font-size:17px;color:transparent}
+.habit.good .check.on{background:#1b3a2a;border-color:var(--ok);color:var(--ok)}
+.habit.bad .check.on{background:#3a1b1b;border-color:var(--black);color:var(--black)}
+.habit.done .hname{text-decoration:line-through;opacity:.75}
+
+/* ===== سجل ===== */
+.dayrow{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;padding:10px 12px;margin-bottom:7px}
+.dayrow .d{flex:1;font-size:14px}
+.dayrow .d small{display:block;color:var(--dim);font-size:11px}
+.badge{font-size:12px;font-weight:700;border-radius:8px;padding:3px 9px}
+.badge.white{background:#16233a;color:#a9c6ff;border:1px solid #2b4270}
+.badge.black{background:#2a1414;color:#ff9d9d;border:1px solid #5a2222}
+.badge.tie{background:#1a1a1a;color:#bbb;border:1px solid #333}
+
+/* ===== إعدادات / نماذج ===== */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.field{display:block;margin-bottom:12px}
+.field>span{display:block;font-size:13px;color:var(--dim);margin-bottom:6px}
+input[type=text],select{width:100%;background:#0e1219;border:1px solid var(--line);border-radius:11px;
+  padding:12px;color:var(--txt);font-family:inherit;font-size:16px}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;padding:11px;border-radius:11px;border:1px solid var(--line);background:#0e1219;
+  font-weight:700;font-size:14px;color:var(--dim)}
+.seg button.on.good{background:#16233a;border-color:#3f6fd8;color:#bcd4ff}
+.seg button.on.bad{background:#2a1414;border-color:#8b1f1f;color:#ffb3b3}
+input[type=range]{width:100%;accent-color:var(--gold)}
+.wrow{display:flex;align-items:center;gap:10px}
+.wrow .val{font-size:18px;font-weight:800;color:var(--gold);min-width:28px;text-align:center}
+
+/* ===== ناف بار ===== */
+.nav{position:fixed;bottom:0;right:0;left:0;background:rgba(12,15,21,.96);
+  border-top:1px solid var(--line);display:flex;z-index:40;
+  padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(8px)}
+.nav button{flex:1;padding:9px 0 10px;display:flex;flex-direction:column;align-items:center;gap:2px;
+  font-size:11px;color:var(--dim)}
+.nav button .ic{display:flex;line-height:0;height:22px}
+.nav button.on{color:var(--gold)}
+
+/* ===== معركة ملء الشاشة ===== */
+.overlay{position:fixed;inset:0;background:#05070b;z-index:100;display:flex;flex-direction:column}
+.ovtop{display:flex;align-items:center;justify-content:space-between;padding:12px 14px}
+.ovtop .x{width:38px;height:38px;border-radius:99px;background:#141a24;border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:18px}
+.ovbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:0 14px 22px;gap:12px;min-height:0}
+.ovbody video{width:100%;max-height:52vh;border-radius:16px;background:#000;border:1px solid var(--line)}
+.still{width:100%;max-height:52vh;aspect-ratio:9/16;max-width:min(100%,380px);border-radius:16px;
+  background:radial-gradient(90% 70% at 50% 30%,#1c2331,#0a0d13);border:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.still .tmp{position:absolute;top:10px;right:10px;background:rgba(242,193,78,.14);color:var(--gold);
+  border:1px solid rgba(242,193,78,.4);border-radius:8px;padding:3px 9px;font-size:11px}
+.still .pair{display:flex;align-items:center;gap:6px;width:100%;justify-content:center}
+.still .pair svg{width:44%;max-width:150px}
+.ovcap{text-align:center;font-size:15px;font-weight:700}
+.ovcap small{display:block;color:var(--dim);font-weight:400;font-size:12px;margin-top:3px}
+
+.toast{position:fixed;bottom:calc(88px + env(safe-area-inset-bottom));right:50%;transform:translateX(50%);
+  background:#1e2431;border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-size:14px;
+  z-index:200;max-width:88%;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+
+/* ===== تغطية المكتبة ===== */
+.cov{margin-top:10px;display:flex;flex-direction:column;gap:4px}
+.covrow{display:flex;align-items:center;gap:6px}
+.covrow>span:first-child{width:64px;flex:0 0 auto}
+.chip{flex:1;text-align:center;font-size:11px;border-radius:8px;padding:3px 0;border:1px solid var(--line)}
+.chip.ok{background:#16233a;color:#a9c6ff;border-color:#2b4270}
+.chip.tmp{background:#2b2410;color:#f2c14e;border-color:#5c4a18}
+.chip.no{background:#12161e;color:#5d6879}
+
+/* ===== جدول العادة ===== */
+.seg.seg3 button{font-size:12.5px;padding:9px 3px}
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.daybtn{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#0e1219;
+  font-size:13px;color:var(--dim)}
+.daybtn.on{background:#16233a;border-color:#3f6fd8;color:#bcd4ff;font-weight:700}
+.stepbtn{width:42px;height:42px;border-radius:11px;border:1px solid var(--line);background:#0e1219;
+  font-size:20px;color:var(--txt);display:flex;align-items:center;justify-content:center}
+.habit .hname.wrap{white-space:normal;line-height:1.25}
+.habit .hname small{display:block;color:var(--dim);font-size:11px}
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="overlay" class="overlay hidden" aria-hidden="true"></div>
+<div id="toast" class="toast hidden"></div>
+<script>window.__WEB_VERSION__ = 1;</script>
+<script>
+/* لعبة الذئبين — منطق اللعبة (نقي، بدون واجهة) */
+(function (root) {
+  'use strict';
+
+  var MS_DAY = 86400000;
+  var ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+  var PRIOR_DAYS = 2;      /* كأن فيه يومين بداية */
+  var PRIOR_HEALTH = 0.3;  /* بتبدأ بصحة 30% */
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function keyOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+
+  /* يوم اللعبة بيبدأ الساعة startHour (افتراضي 8 الصبح) */
+  function dayKey(date, startHour) {
+    var d = new Date(date.getTime());
+    if (d.getHours() < (startHour | 0)) d.setDate(d.getDate() - 1);
+    return keyOf(d);
+  }
+
+  function addDays(k, n) {
+    var p = k.split('-');
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    d.setDate(d.getDate() + n);
+    return keyOf(d);
+  }
+
+  function daysBetween(a, b) {
+    var p = a.split('-'), q = b.split('-');
+    return Math.round((Date.UTC(+q[0], +q[1] - 1, +q[2]) - Date.UTC(+p[0], +p[1] - 1, +p[2])) / MS_DAY);
+  }
+
+  /* 0 = الأحد ... 6 = السبت (زي Date.getDay) */
+  function weekdayOf(k) {
+    var p = k.split('-');
+    return new Date(+p[0], +p[1] - 1, +p[2]).getDay();
+  }
+
+  /* بداية الأسبوع = السبت (0 يوم من السبت .. 6 يوم الجمعة) */
+  function weekStart(k) {
+    var offset = (weekdayOf(k) + 1) % 7;
+    return addDays(k, -offset);
+  }
+
+  /* ================= جدول العادة ================= */
+
+  function schedOf(h) {
+    var s = h && h.sched;
+    if (!s || !s.mode) return { mode: 'days', days: ALL_DAYS.slice() };
+    if (s.mode === 'quota') {
+      var n = Math.round(+s.perWeek || 1);
+      if (n < 1) n = 1;
+      if (n > 7) n = 7;
+      return { mode: 'quota', perWeek: n };
+    }
+    var days = (s.days || ALL_DAYS).filter(function (d) { return d >= 0 && d <= 6; });
+    if (!days.length) days = ALL_DAYS.slice();
+    return { mode: 'days', days: days };
+  }
+
+  function isQuota(h) { return schedOf(h).mode === 'quota'; }
+
+  function isDue(h, day) {
+    var s = schedOf(h);
+    return s.mode === 'days' && s.days.indexOf(weekdayOf(day)) >= 0;
+  }
+
+  function activeHabits(habits, day) {
+    return (habits || []).filter(function (h) {
+      if (!h || h.deleted) return false;
+      if (h.createdOn && h.createdOn > day) return false;
+      if (h.archivedOn && day >= h.archivedOn) return false;
+      return true;
+    });
+  }
+
+  function isActiveOn(h, day) {
+    if (!h || h.deleted) return false;
+    if (h.createdOn && h.createdOn > day) return false;
+    if (h.archivedOn && day >= h.archivedOn) return false;
+    return true;
+  }
+
+  /* ================= نتيجة اليوم ================= */
+
+  /* لكل عادة مجدولة النهارده، وزنها بيروح لجهة واحدة بالظبط:
+       عادة حسنة اتعملت → للأبيض، وما اتعملتش → للأسود
+       عادة سيئة اتعملت → للأسود، وما اتعملتش → للأبيض
+     يعني مفيش عادة بتتساب من غير ما تتحسب.
+     العادة "مرات في الأسبوع" بتدي وزنها للجهة بتاعتها في اليوم اللي بتتعمل فيه،
+     والباقي بيتحسب على الأسبوع كله في حساب المستوى. */
+  function dayResult(state, day) {
+    var hs = activeHabits(state.habits, day);
+    var log = (state.log && state.log[day]) || {};
+    var whiteDay = 0, blackDay = 0, total = 0;
+    var goodTotal = 0, badTotal = 0, goodDone = 0, badDone = 0;
+    var quotaWhite = 0, quotaBlack = 0, scheduled = 0, logged = false;
+
+    for (var i = 0; i < hs.length; i++) {
+      var h = hs[i];
+      var w = Math.abs(+h.weight) || 1;
+      var done = log[h.id] === true;
+      var has = Object.prototype.hasOwnProperty.call(log, h.id);
+
+      if (isQuota(h)) {
+        if (has) logged = true;
+        if (done) {
+          /* نقاط العادة الأسبوعية بتتحسب في المستوى على الأسبوع، مش في جزء اليوم */
+          if (h.type === 'bad') quotaBlack += w;
+          else quotaWhite += w;
+        }
+        continue;
+      }
+      if (!isDue(h, day)) continue;
+
+      scheduled++;
+      if (has) logged = true;
+      if (h.type === 'bad') {
+        badTotal += w;
+        if (done) { badDone += w; blackDay += w; }
+        else { whiteDay += w; }
+      } else {
+        goodTotal += w;
+        if (done) { goodDone += w; whiteDay += w; }
+        else { blackDay += w; }
+      }
+    }
+
+    total = goodTotal + badTotal;
+    var white = whiteDay + quotaWhite;
+    var black = blackDay + quotaBlack;
+    return {
+      day: day,
+      white: white,
+      black: black,
+      score: white - black,
+      outcome: (white - black) > 0 ? 'white' : 'black', /* التعادل للذئب الشرير */
+      goodDone: goodDone,
+      badDone: badDone,
+      goodTotal: goodTotal,
+      badTotal: badTotal,
+      goodPossible: goodTotal,
+      badPossible: badTotal,
+      earned: whiteDay,     /* نقاط الأبيض من العادات المجدولة = النجاح في حساب المستوى */
+      possible: total,
+      scheduled: scheduled,
+      quotaDone: quotaWhite + quotaBlack,
+      logged: logged,
+      habitCount: hs.length
+    };
+  }
+
+  /* ================= الصحة والمستوى ================= */
+
+  /* الصحة = اللي كسبته ÷ اللي كان متاح، على الأيام اللي خلصت من أول يوم.
+     - العادات المجدولة: بتتحسب يوم بيوم.
+     - عادات "مرات في الأسبوع": بتتحسب أسبوع كامل (السبت → الجمعة) بعد ما يخلص،
+       فمش بتنقص يوميًا في الأيام اللي مش مطلوبة فيها.
+     - البداية محسوبة كأن فيه يومين بصحة ٣٠٪ عشان أول يوم نجاح ما يطيّرش المستوى. */
+  function health(state, today) {
+    var start = state.startOn || today;
+    var completedDays = daysBetween(start, today);
+    if (completedDays < 0) completedDays = 0;
+
+    var earned = 0, possible = 0;
+
+    /* جزء الأيام المجدولة */
+    var d = start, guard = 0;
+    while (daysBetween(d, today) > 0 && guard++ < 2000) {
+      var r = dayResult(state, d);
+      earned += r.earned;
+      possible += r.possible;
+      d = addDays(d, 1);
+    }
+
+    /* جزء العادات الأسبوعية */
+    var quota = (state.habits || []).filter(function (h) { return !h.deleted && isQuota(h); });
+    if (quota.length) {
+      var ws = weekStart(start), g = 0;
+      while (g++ < 400) {
+        var we = addDays(ws, 6);
+        if (daysBetween(we, today) <= 0) break; /* الأسبوع لسه ما خلصش */
+        for (var q = 0; q < quota.length; q++) {
+          var h = quota[q];
+          var w = Math.abs(+h.weight) || 1;
+          var activeDays = 0, doneCount = 0;
+          for (var i = 0; i < 7; i++) {
+            var day = addDays(ws, i);
+            if (!isActiveOn(h, day)) continue;
+            activeDays++;
+            if (state.log && state.log[day] && state.log[day][h.id] === true) doneCount++;
+          }
+          if (!activeDays) continue;
+          var per = Math.min(schedOf(h).perWeek, activeDays);
+          possible += w * per;
+          if (h.type === 'bad') earned += w * Math.max(0, per - Math.min(doneCount, per));
+          else earned += w * Math.min(doneCount, per);
+        }
+        ws = addDays(ws, 7);
+      }
+    }
+
+    var meanDaily = completedDays > 0 ? possible / completedDays : 0;
+    var priorPossible = PRIOR_DAYS * meanDaily;
+    var priorEarned = PRIOR_HEALTH * priorPossible;
+    var denom = possible + priorPossible;
+    var hh = denom > 0 ? (earned + priorEarned) / denom : PRIOR_HEALTH;
+    if (!(hh >= 0)) hh = 0;
+    if (hh > 1) hh = 1;
+    return { health: hh, days: completedDays, earned: earned, possible: possible };
+  }
+
+  function levelOf(h) {
+    var l = 1 + Math.floor(h * 10);
+    if (l < 1) l = 1;
+    if (l > 10) l = 10;
+    return l;
+  }
+
+  function level(state, today) {
+    var r = health(state, today);
+    return { level: levelOf(r.health), health: r.health, days: r.days };
+  }
+
+  /* أيام كاملة كسبها الأبيض ورا بعض. الأيام اللي مفيهاش حاجة مجدولة بتتخطى (مش بتقطع السلسلة). */
+  function whiteStreak(state, today) {
+    var d = addDays(today, -1);
+    var n = 0, guard = 0;
+    while (guard++ < 400) {
+      var r = dayResult(state, d);
+      if (r.scheduled === 0 && r.quotaDone === 0) {
+        if (r.habitCount === 0) break;
+        d = addDays(d, -1);
+        continue;
+      }
+      if (r.outcome !== 'white') break;
+      n++;
+      d = addDays(d, -1);
+    }
+    return n;
+  }
+
+  /* سجل الأيام: بس الأيام اللي كان فيها حاجة مجدولة أو فيها تسجيل */
+  function history(state, today, limit) {
+    var out = [];
+    var start = state.startOn || today;
+    var d = today;
+    var guard = 0;
+    while (daysBetween(start, d) >= 0 && guard++ < 400) {
+      var r = dayResult(state, d);
+      if (r.scheduled > 0 || r.logged) out.push(r);
+      if (limit && out.length >= limit) break;
+      d = addDays(d, -1);
+    }
+    return out;
+  }
+
+  /* عدد مرات عادة أسبوعية في الأسبوع اللي فيه اليوم ده (السبت → الجمعة) */
+  function weekCount(state, h, day) {
+    var ws = weekStart(day);
+    var n = 0;
+    for (var i = 0; i < 7; i++) {
+      var d = addDays(ws, i);
+      if (daysBetween(d, day) < 0) break;
+      if (!isActiveOn(h, d)) continue;
+      if (state.log && state.log[d] && state.log[d][h.id] === true) n++;
+    }
+    return n;
+  }
+
+  var API = {
+    dayKey: dayKey,
+    addDays: addDays,
+    daysBetween: daysBetween,
+    weekdayOf: weekdayOf,
+    weekStart: weekStart,
+    schedOf: schedOf,
+    isDue: isDue,
+    isQuota: isQuota,
+    activeHabits: activeHabits,
+    dayResult: dayResult,
+    health: health,
+    levelOf: levelOf,
+    level: level,
+    whiteStreak: whiteStreak,
+    history: history,
+    weekCount: weekCount,
+    ALL_DAYS: ALL_DAYS,
+    PRIOR_DAYS: PRIOR_DAYS,
+    PRIOR_HEALTH: PRIOR_HEALTH
+  };
+
+  root.WolvesLogic = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* لعبة الذئبين — الواجهة والتخزين وتحميل المقاطع */
+(function () {
+  'use strict';
+
+  var L = window.WolvesLogic;
+  var KEY = 'wolves.state.v1';
+  var CLIP_CACHE = 'wolves-clips-v1';
+  var WEB_VERSION = window.__WEB_VERSION__ || 0;
+
+  /* ================= الجلسة والحالة ================= */
+
+  var shell = (function () {
+    try {
+      if (window.WolvesShell && window.WolvesShell.info) {
+        return JSON.parse(window.WolvesShell.info());
+      }
+    } catch (e) {}
+    return { versionName: 'web', versionCode: 0, baseUrl: '' };
+  })();
+
+  var state = load();
+  var ui = { tab: 'battle', form: null, overlay: null, clipUrl: null, clipState: 'idle' };
+
+  function today() { return L.dayKey(new Date(), state.dayStartHour); }
+  function uid() { return 'h' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
+
+  function blankState() {
+    return {
+      v: 1,
+      startOn: L.dayKey(new Date(), 8),
+      dayStartHour: 8,
+      habits: [],
+      log: {},
+      manifest: null,
+      clipsStatus: { have: 0, total: 0, syncing: false, lastSync: 0 }
+    };
+  }
+
+  function load() {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    if (!s || !s.habits) s = blankState();
+    if (!s.clipsStatus) s.clipsStatus = { have: 0, total: 0, syncing: false, lastSync: 0 };
+    if (typeof s.dayStartHour !== 'number') s.dayStartHour = 8;
+    if (!s.startOn) s.startOn = today();
+    (s.habits || []).forEach(function (h) {
+      if (!h.sched) h.sched = { mode: 'days', days: [0, 1, 2, 3, 4, 5, 6] };
+    });
+    if (/demo=1/.test(location.search) && !localStorage.getItem(KEY)) seedDemo(s);
+    return s;
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function seedDemo(s) {
+    var d = L.addDays(L.dayKey(new Date(), s.dayStartHour), -12);
+    s.startOn = d;
+    s.habits = [
+      { id: 'demo1', name: 'الصلاة في وقتها', type: 'good', weight: 8, createdOn: d },
+      { id: 'demo2', name: 'قراءة ٢٠ صفحة', type: 'good', weight: 5, createdOn: d },
+      { id: 'demo3', name: 'تمرين', type: 'good', weight: 4, createdOn: d, sched: { mode: 'quota', perWeek: 3 } },
+      { id: 'demo4', name: 'سهر بعد ١٢', type: 'bad', weight: 3, createdOn: d, sched: { mode: 'days', days: [5, 6] } },
+      { id: 'demo5', name: 'سكريات زيادة', type: 'bad', weight: 2, createdOn: d }
+    ];
+    var cur = d;
+    var i = 0;
+    while (L.daysBetween(cur, L.dayKey(new Date(), s.dayStartHour)) > 0) {
+      s.log[cur] = {};
+      s.habits.forEach(function (h) {
+        var good = h.type === 'good';
+        var hit = ((i * 7 + h.weight) % 10) < (good ? 7 : 3);
+        s.log[cur][h.id] = hit;
+      });
+      cur = L.addDays(cur, 1);
+      i++;
+    }
+    s.log[L.dayKey(new Date(), s.dayStartHour)] = { demo1: true, demo2: true };
+  }
+
+  /* ================= أدوات ================= */
+
+  function esc(t) {
+    return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function fmtDate(k) {
+    var p = k.split('-');
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    try {
+      return new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+    } catch (e) { return k; }
+  }
+
+  var DAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  var DAY_ORDER = [6, 0, 1, 2, 3, 4, 5];
+
+  function schedText(h) {
+    var sc = L.schedOf(h);
+    if (sc.mode === 'quota') return sc.perWeek + ' مرات في الأسبوع';
+    if (sc.days.length === 7) return 'كل يوم';
+    if (sc.days.length === 1) return 'كل ' + DAY_NAMES[sc.days[0]];
+    return sc.days.slice().sort(function (a, b) { return DAY_ORDER.indexOf(a) - DAY_ORDER.indexOf(b); })
+      .map(function (d) { return DAY_NAMES[d]; }).join('، ');
+  }
+
+  function todayItems(t) {
+    var hs = L.activeHabits(state.habits, t);
+    var due = [], quota = [];
+    hs.forEach(function (h) {
+      var sc = L.schedOf(h);
+      if (sc.mode === 'quota') quota.push({ h: h, per: sc.perWeek, done: L.weekCount(state, h, t) });
+      else if (sc.days.indexOf(L.weekdayOf(t)) >= 0) due.push(h);
+    });
+    return { due: due, quota: quota };
+  }
+
+  function syncForm() {
+    if (!ui.form) return;
+    var nm = document.getElementById('f-name');
+    if (nm) ui.form.name = nm.value;
+    var wt = document.getElementById('f-weight');
+    if (wt) ui.form.weight = +wt.value;
+  }
+
+  var toastT = 0;
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { el.classList.add('hidden'); }, 2600);
+  }
+
+  /* ================= رسم الذئاب (صورة مؤقتة) ================= */
+
+  function wolfSVG(side, stage, wounds) {
+    var isWhite = side === 'white';
+    var fur = isWhite ? '#e8efff' : '#39404f';
+    var fur2 = isWhite ? '#b3c3e2' : '#20252f';
+    var fur3 = isWhite ? '#cdd9f0' : '#2a303c';
+    var eye = isWhite ? '#5b8dff' : '#ff3b3b';
+    var gid = 'wg' + side + stage + (wounds ? 'w' : '');
+    var st = Math.max(1, Math.min(10, stage || 1));
+    var scale = 0.74 + st * 0.03;
+    var drop = 18 - st * 1.5;
+    var tilt = st <= 2 ? -16 : st <= 4 ? -9 : st <= 6 ? -4 : 0;
+    var glow = 0.16 + st * 0.055;
+    var o = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">';
+    o += '<defs><radialGradient id="' + gid + '"><stop offset="0" stop-color="' + eye +
+      '" stop-opacity="' + glow.toFixed(2) + '"/><stop offset="1" stop-color="' + eye + '" stop-opacity="0"/></radialGradient></defs>';
+    o += '<circle cx="50" cy="52" r="48" fill="url(#' + gid + ')"/>';
+    if (st >= 8) o += '<circle cx="50" cy="52" r="41" fill="none" stroke="' + eye + '" stroke-opacity=".2" stroke-width="1.1"/>';
+    if (st >= 9) o += '<circle cx="50" cy="52" r="34" fill="none" stroke="' + eye + '" stroke-opacity=".14" stroke-width="1.1"/>';
+    o += '<g transform="translate(0,' + drop.toFixed(1) + ') rotate(' + tilt + ' 50 60) scale(' + scale.toFixed(2) + ')" transform-origin="50 60">';
+    o += '<path d="M24 99 Q26 68 40 58 L50 54 L60 58 Q74 68 76 99 Z" fill="' + fur2 + '"/>';
+    o += '<path d="M34 60 L28 72 L37 69 L33 80 L44 72 Z" fill="' + fur3 + '"/>';
+    o += '<path d="M66 60 L72 72 L63 69 L67 80 L56 72 Z" fill="' + fur3 + '"/>';
+    o += '<path d="M33 27 L26 4 L45 19 Z" fill="' + fur + '"/>';
+    o += '<path d="M67 27 L74 4 L55 19 Z" fill="' + fur + '"/>';
+    o += '<path d="M35 24 L31 11 L42 20 Z" fill="' + fur2 + '"/>';
+    o += '<path d="M65 24 L69 11 L58 20 Z" fill="' + fur2 + '"/>';
+    o += '<path d="M50 13 C60 13 68 20 69 30 C70 38 66 44 60 47 L60 52 Q50 58 40 52 L40 47 C34 44 30 38 31 30 C32 20 40 13 50 13 Z" fill="' + fur + '"/>';
+    o += '<path d="M31 33 L25 39 L31 41 L26 47 L34 47 Z" fill="' + fur3 + '"/>';
+    o += '<path d="M69 33 L75 39 L69 41 L74 47 L66 47 Z" fill="' + fur3 + '"/>';
+    o += '<path d="M50 44 L58 58 Q50 65 42 58 Z" fill="' + fur2 + '"/>';
+    o += '<path d="M50 58 L54 64 L46 64 Z" fill="#0a0c10"/>';
+    o += '<path d="M50 65 L50 69" stroke="' + fur2 + '" stroke-width="1.6" stroke-linecap="round"/>';
+    o += '<g transform="rotate(-10 42 34)"><ellipse cx="42" cy="34" rx="5" ry="2.3" fill="' + eye + '"/></g>';
+    o += '<g transform="rotate(10 58 34)"><ellipse cx="58" cy="34" rx="5" ry="2.3" fill="' + eye + '"/></g>';
+    o += '<path d="M35 27 L47 31" stroke="' + fur2 + '" stroke-width="2.4" stroke-linecap="round"/>';
+    o += '<path d="M65 27 L53 31" stroke="' + fur2 + '" stroke-width="2.4" stroke-linecap="round"/>';
+    if (st >= 7) {
+      o += '<path d="M44 56 Q50 52 56 56" stroke="' + eye + '" stroke-opacity=".75" stroke-width="1.5" fill="none"/>';
+    }
+    if (wounds) {
+      o += '<path d="M38 70 L34 84 M47 68 L45 82" stroke="#c0392b" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>';
+    }
+    o += '</g></svg>';
+    return o;
+  }
+
+  /* شيت للمراجعة البصرية: ?wolfsheet=1 */
+  function wolfSheet() {
+    var html = '<div style="padding:8px 0"><h2 style="font-size:15px;margin:6px 0">الذئب الأبيض</h2><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">';
+    for (var i = 1; i <= 10; i++) html += '<div style="text-align:center"><div style="height:110px">' + wolfSVG('white', i) + '</div><div class="tiny dim">' + i + '</div></div>';
+    html += '</div><h2 style="font-size:15px;margin:12px 0 6px">الذئب الأسود</h2><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">';
+    for (var j = 1; j <= 10; j++) html += '<div style="text-align:center"><div style="height:110px">' + wolfSVG('black', j) + '</div><div class="tiny dim">' + j + '</div></div>';
+    html += '</div><h2 style="font-size:15px;margin:12px 0 6px">الخاسر (جروح)</h2><div style="display:flex;gap:6px;height:110px">' + wolfSVG('white', 6, true) + wolfSVG('black', 6, true) + '</div></div>';
+    document.getElementById('app').innerHTML = html;
+  }
+
+  /* ================= المقاطع ================= */
+
+  /* سطر المقطع: null (مفيش) أو {file, verified} — والنسخة القديمة (نص بس) بتتحسب مبدئية */
+  function clipEntry(m, stage, outcome) {
+    var row = m && m.stages ? m.stages[String(stage)] : null;
+    if (!row) return null;
+    var e = row[outcome];
+    if (!e) return null;
+    if (typeof e === 'string') return { file: e, verified: false };
+    if (e.file) return { file: e.file, verified: e.verified === true };
+    return null;
+  }
+
+  function clipList(m) {
+    var out = [];
+    if (!m || !m.stages) return out;
+    Object.keys(m.stages).forEach(function (stage) {
+      ['white', 'black'].forEach(function (outcome) {
+        var e = clipEntry(m, stage, outcome);
+        if (!e) return;
+        out.push({ stage: stage, outcome: outcome, url: absUrl(e.file), verified: e.verified });
+      });
+    });
+    return out;
+  }
+
+  function absUrl(file) {
+    try { return new URL(file, location.href).href; } catch (e) { return file; }
+  }
+
+  async function syncClips(manual) {
+    if (!window.caches || !window.fetch) return;
+    state.clipsStatus.syncing = true;
+    if (manual) toast('بنجيب المقاطع...');
+    var m = null;
+    try {
+      var res = await fetch('manifest.json?t=' + Date.now(), { cache: 'no-store' });
+      if (res.ok) m = await res.json();
+    } catch (e) {}
+    if (!m) {
+      state.clipsStatus.syncing = false;
+      save();
+      if (manual) toast('مفيش نت دلوقتي — هنستخدم اللي متخزن');
+      render();
+      return;
+    }
+    var incoming = clipList(m).length;
+    var stored = state.manifest ? clipList(state.manifest).length : 0;
+    if (incoming < stored) {
+      /* المانيفست اللي وصل أقل من اللي متخزن: سايبه زي ما هو عشان ما نضيعش المقاطع */
+      state.clipsStatus.syncing = false;
+      save();
+      if (manual) toast('المانيفست اللي وصل أقدم من المتخزن — سيبت اللي عندك');
+      render();
+      return;
+    }
+    state.manifest = m;
+    var list = clipList(m);
+    var cache = await caches.open(CLIP_CACHE);
+    var keep = {};
+    var have = 0;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      keep[it.url] = 1;
+      var hit = await cache.match(it.url);
+      if (hit) { have++; continue; }
+      try {
+        var r = await fetch(it.url);
+        if (r.ok) { await cache.put(it.url, r.clone()); have++; }
+      } catch (e) {}
+      state.clipsStatus = { have: have, total: list.length, syncing: true, lastSync: state.clipsStatus.lastSync };
+      if (ui.tab === 'settings') render();
+    }
+    try {
+      var keys = await cache.keys();
+      for (var k = 0; k < keys.length; k++) {
+        if (!keep[keys[k].url]) await cache.delete(keys[k].url);
+      }
+    } catch (e) {}
+    state.clipsStatus = { have: have, total: list.length, syncing: false, lastSync: Date.now() };
+    save();
+    if (manual) toast(list.length ? 'المكتبة اتحدثت' : 'مفيش مقاطع في المكتبة لسه');
+    render();
+  }
+
+  async function clipFor(stage, outcome) {
+    var e = clipEntry(state.manifest, stage, outcome);
+    if (!e) return null;
+    var url = absUrl(e.file);
+    try {
+      if (window.caches) {
+        var c = await caches.open(CLIP_CACHE);
+        var hit = await c.match(url);
+        if (hit) {
+          var blob = await hit.blob();
+          if (blob && blob.size > 1000) return URL.createObjectURL(blob);
+        }
+      }
+    } catch (e) {}
+    return url; /* لو مش متخزن بنجرب الشبكة، ولو فشلت بنعرض صورة مؤقتة */
+  }
+
+  /* ================= الشاشات ================= */
+
+  function render() {
+    var app = document.getElementById('app');
+    var t = today();
+    var lv = L.level(state, t);
+    var html = '';
+
+    html += '<div class="top"><div class="date">' + esc(fmtDate(t)) + '</div>' +
+      '<div class="lvl">المستوى <b>' + lv.level + '</b><span class="tiny dim">' +
+      Math.round(lv.health * 100) + '%</span></div></div>';
+
+    if (ui.tab === 'battle') html += viewBattle(t, lv);
+    else if (ui.tab === 'habits') html += viewHabits(t);
+    else if (ui.tab === 'history') html += viewHistory(t);
+    else html += viewSettings();
+
+    app.innerHTML = html;
+    app.appendChild(navEl());
+    if (ui.overlay) renderOverlay();
+  }
+
+  function viewBattle(t, lv) {
+    var r = L.dayResult(state, t);
+    var items = todayItems(t);
+    var total = items.due.length + items.quota.length;
+    var log = state.log[t] || {};
+    var whiteHP = Math.round(lv.health * 100);
+    var out = '';
+
+    out += '<div class="arena"><div class="row">';
+
+    out += '<div class="fighter white"><div class="name">الذئب الأبيض</div>' +
+      '<div class="stage">المرحلة ' + lv.level + ' من ١٠</div>' +
+      '<div class="wolfbox">' + wolfSVG('white', lv.level, r.outcome === 'black' && r.logged) + '</div>' +
+      '<div class="hpbar"><i style="width:' + whiteHP + '%"></i></div></div>';
+
+    var sc = total ? (r.score > 0 ? '+' + r.score : String(r.score)) : '—';
+    out += '<div class="vs"><div class="word">ضد</div><div class="score">' + esc(sc) + '</div>' +
+      '<div class="tiny dim">فرق اليوم</div></div>';
+
+    out += '<div class="fighter black"><div class="name">الذئب الأسود</div>' +
+      '<div class="stage">المرحلة ' + lv.level + ' من ١٠</div>' +
+      '<div class="wolfbox">' + wolfSVG('black', lv.level, r.outcome === 'white' && r.logged) + '</div>' +
+      '<div class="hpbar"><i style="width:' + (100 - whiteHP) + '%"></i></div></div>';
+
+    out += '</div>';
+
+    var wb = 'أبيض ' + r.white + ' / أسود ' + r.black;
+    if (!state.habits.length) {
+      out += '<div class="result none">لسه مفيش عادات. ضيف عاداتك الأول.</div>';
+    } else if (!total) {
+      out += '<div class="result none">النهارده مفيهوش حاجة مجدولة. عاداتك الأسبوعية بتتحسب على الأسبوع.</div>';
+    } else if (r.outcome === 'white') {
+      out += '<div class="result white">الأبيض كسب النهارده · ' + wb + '</div>';
+    } else if (r.score < 0) {
+      out += '<div class="result black">الأسود كسب النهارده · ' + wb + '</div>';
+    } else {
+      out += '<div class="result black">تعادل ' + r.white + ' = ' + r.black + ' — والتعادل بيتحسب للأسود</div>';
+    }
+    if (total && !r.logged) {
+      out += '<div class="tiny dim" style="text-align:center;margin-top:6px">لسه مسجلتش النهارده — العادات اللي ما اتعملتش بتروح للأسود.</div>';
+    }
+
+    out += '</div>';
+
+    out += '<button class="btn" data-act="fight"' + (total ? '' : ' disabled') + '>ابدأ معركة النهارده</button>';
+
+    out += '<div class="sec"><h2>عادات النهارده</h2>' +
+      '<span class="link" data-act="tab" data-tab="habits">تعديل العادات</span></div>';
+
+    if (!state.habits.length) {
+      out += '<div class="card dim small">اضغط «تعديل العادات» وضيف أول عادة: اسمها، نوعها (حسنة أو سيئة)، وزنها، وتكرارها.</div>';
+    } else if (!total) {
+      out += '<div class="card dim small">مفيش عادات مجدولة النهارده. عاداتك الأسبوعية بتظهر هنا في الأيام اللي بتسجلها.</div>';
+    } else {
+      out += '<div class="tiny dim" style="margin:-2px 2px 10px">علّم على اللي عملته. العادة السيئة اللي بتعلّمها بتدي وزنها للأسود.</div>';
+      items.due.forEach(function (h) {
+        var on = log[h.id] === true;
+        out += '<div class="habit ' + (h.type === 'bad' ? 'bad' : 'good') + (on ? ' done' : '') + '">' +
+          '<span class="dot"></span>' +
+          '<span class="hname">' + esc(h.name) + '</span>' +
+          '<span class="w">' + (h.type === 'bad' ? '−' : '+') + h.weight + '</span>' +
+          '<button class="check' + (on ? ' on' : '') + '" data-act="toggle" data-id="' + esc(h.id) + '" aria-label="تسجيل">✓</button></div>';
+      });
+      items.quota.forEach(function (q) {
+        var h = q.h;
+        var on = log[h.id] === true;
+        out += '<div class="habit ' + (h.type === 'bad' ? 'bad' : 'good') + (on ? ' done' : '') + '">' +
+          '<span class="dot"></span>' +
+          '<span class="hname">' + esc(h.name) + ' <span class="tiny dim">(' + q.done + '/' + q.per + ' الأسبوع ده)</span></span>' +
+          '<span class="w">' + (h.type === 'bad' ? '−' : '+') + h.weight + '</span>' +
+          '<button class="check' + (on ? ' on' : '') + '" data-act="toggle" data-id="' + esc(h.id) + '" aria-label="تسجيل">✓</button></div>';
+      });
+    }
+    return out;
+  }
+
+  function viewHabits() {
+    var out = '';
+    if (ui.form) {
+      var f = ui.form;
+      out += '<div class="card">';
+      out += '<div class="field"><span>اسم العادة</span><input type="text" id="f-name" value="' + esc(f.name) + '" placeholder="مثال: قراءة ٢٠ صفحة"></div>';
+      out += '<div class="field"><span>النوع</span><div class="seg">' +
+        '<button data-act="ftype" data-v="good" class="good' + (f.type === 'good' ? ' on' : '') + '">حسنة (للأبيض)</button>' +
+        '<button data-act="ftype" data-v="bad" class="bad' + (f.type === 'bad' ? ' on' : '') + '">سيئة (للأسود)</button>' +
+        '</div></div>';
+      out += '<div class="field"><span>التكرار</span><div class="seg seg3">' +
+        '<button data-act="fmode" data-v="daily" class="' + (f.mode === 'daily' ? ' on' : '') + '">كل يوم</button>' +
+        '<button data-act="fmode" data-v="days" class="' + (f.mode === 'days' ? ' on' : '') + '">أيام محددة</button>' +
+        '<button data-act="fmode" data-v="quota" class="' + (f.mode === 'quota' ? ' on' : '') + '">مرات أسبوعيًا</button>' +
+        '</div></div>';
+      if (f.mode === 'days') {
+        out += '<div class="field"><span>أيام الأسبوع</span><div class="days">';
+        DAY_ORDER.forEach(function (d) {
+          out += '<button class="daybtn' + (f.days.indexOf(d) >= 0 ? ' on' : '') + '" data-act="fday" data-v="' + d + '">' + DAY_NAMES[d] + '</button>';
+        });
+        out += '</div></div>';
+      } else if (f.mode === 'quota') {
+        out += '<div class="field"><span>كام مرة في الأسبوع</span><div class="wrow">' +
+          '<button class="stepbtn" data-act="fper" data-v="-1">−</button>' +
+          '<span class="val">' + f.perWeek + '</span>' +
+          '<button class="stepbtn" data-act="fper" data-v="1">+</button>' +
+          '<span class="tiny dim">مرة في الأسبوع</span></div></div>';
+      }
+      out += '<div class="field"><span>الوزن (قد إيه العادة دي مهمة)</span><div class="wrow">' +
+        '<input type="range" id="f-weight" min="1" max="10" step="1" value="' + f.weight + '">' +
+        '<span class="val" id="f-weight-val">' + f.weight + '</span></div></div>';
+      out += '<button class="btn" data-act="savehabit">حفظ</button>';
+      out += '<button class="btn ghost" data-act="cancelhabit" style="margin-top:8px">إلغاء</button>';
+      out += '</div>';
+    } else {
+      out += '<button class="btn" data-act="newhabit">+ عادة جديدة</button>';
+    }
+
+    out += '<div class="sec"><h2>عاداتي</h2><span class="tiny dim">' + state.habits.length + '</span></div>';
+    if (!state.habits.length) {
+      out += '<div class="card dim small">مفيش عادات لسه.</div>';
+    }
+    state.habits.forEach(function (h) {
+      out += '<div class="habit ' + (h.type === 'bad' ? 'bad' : 'good') + '">' +
+        '<span class="dot"></span>' +
+        '<span class="hname wrap">' + esc(h.name) +
+        '<small class="tiny dim">' + esc(schedText(h)) + '</small></span>' +
+        '<span class="w">' + (h.type === 'bad' ? '−' : '+') + h.weight + '</span>' +
+        '<button class="check" data-act="edithabit" data-id="' + esc(h.id) + '" style="font-size:14px;color:#94a0b8">✎</button>' +
+        '<button class="check" data-act="delhabit" data-id="' + esc(h.id) + '" style="font-size:14px;color:#ff8a8a">✕</button>' +
+        '</div>';
+    });
+    return out;
+  }
+
+  function viewHistory(t) {
+    var rows = L.history(state, t, 60);
+    var out = '<div class="sec"><h2>السجل</h2><span class="tiny dim">' + rows.length + ' يوم</span></div>';
+    if (!rows.length) return out + '<div class="card dim small">مفيش أيام متسجلة لسه.</div>';
+    rows.forEach(function (r) {
+      var label = r.outcome === 'white' ? 'أبيض' : 'أسود';
+      var cls = r.outcome;
+      var sc = r.score > 0 ? '+' + r.score : String(r.score);
+      out += '<div class="dayrow"><div class="d">' + esc(fmtDate(r.day)) +
+        '<small>' + (r.day === t ? 'النهارده' : r.logged ? 'متسجل' : 'من غير تسجيل') +
+        ' · مجدول ' + r.scheduled + (r.quotaDone ? ' + أسبوعي' : '') +
+        ' · أبيض ' + r.white + ' / أسود ' + r.black + '</small></div>' +
+        '<span class="badge ' + cls + '">' + label + ' ' + esc(sc) + '</span></div>';
+    });
+    return out;
+  }
+
+  function coverageGrid() {
+    var out = '<div class="cov">';
+    for (var s = 10; s >= 1; s--) {
+      var w = clipEntry(state.manifest, s, 'white');
+      var b = clipEntry(state.manifest, s, 'black');
+      out += '<div class="covrow"><span class="tiny dim">مرحلة ' + s + '</span>' +
+        '<span class="chip ' + (w ? (w.verified ? 'ok' : 'tmp') : 'no') + '">أبيض ' + (w ? (w.verified ? '✓' : 'مبدئي') : '—') + '</span>' +
+        '<span class="chip ' + (b ? (b.verified ? 'ok' : 'tmp') : 'no') + '">أسود ' + (b ? (b.verified ? '✓' : 'مبدئي') : '—') + '</span></div>';
+    }
+    return out + '</div>';
+  }
+
+  function viewSettings() {
+    var cs = state.clipsStatus || {};
+    var out = '';
+    out += '<div class="sec"><h2>المستوى بيتحسب إزاي</h2></div>';
+    out += '<div class="card small dim">' +
+      'لكل عادة وزن تحدده انت. كل عادة مجدولة النهارده وزنها بيروح لجهة واحدة بالظبط: الحسنة اللي بتعملها للأبيض، والحسنة اللي بتسيبها للأسود، والسيئة اللي بتعملها للأسود، والسيئة اللي بتسيبها للأبيض. مفيش عادة بتتساب من غير ما تتحسب.<br><br>' +
+      'النتيجة = نقاط الأبيض − نقاط الأسود، والتعادل بيتحسب للأسود.<br><br>' +
+      'المستوى من ١ لـ ١٠ بيجي من نسبة نجاحك في كل الأيام اللي عدت من أول يوم، مش من يوم واحد. البداية محسوبة كأن فيه يومين بصحة ٣٠٪ عشان أول يوم نجاح ما يطيّرش المستوى لآخره. اليوم الحالي بيتحسب بعد ما يخلص (الساعة ' + state.dayStartHour + ':00).' +
+      '<br><br>كل عادة ليها تكرار: كل يوم، أيام محددة، أو عدد مرات في الأسبوع. اليوم اللي مش من ضمن جدول العادة مابيتحسبش عليها لا لصالحك ولا عليك، والعادة الأسبوعية بتتحسب على الأسبوع كله بعد ما يخلص.' +
+      '</div>';
+
+    out += '<div class="sec"><h2>بداية اليوم</h2></div>';
+    out += '<div class="card"><div class="field" style="margin:0"><span>اليوم بيتقفل الساعة</span>' +
+      '<select data-act="sethour">';
+    for (var h = 0; h < 24; h++) {
+      out += '<option value="' + h + '"' + (h === state.dayStartHour ? ' selected' : '') + '>' + (h < 10 ? '0' : '') + h + ':00</option>';
+    }
+    out += '</select></div></div>';
+
+    out += '<div class="sec"><h2>مكتبة المقاطع</h2></div>';
+    out += '<div class="card small">';
+    out += '<div>المتخزن على الموبايل: <b>' + (cs.have || 0) + '</b> من <b>' + (cs.total || 0) + '</b> مقطع' +
+      (cs.syncing ? ' · بينزل...' : '') + '</div>';
+    var all = clipList(state.manifest);
+    var verified = all.filter(function (x) { return x.verified; }).length;
+    out += '<div style="margin-top:4px">متأكد منه: <b>' + verified + '</b> من <b>' + all.length + '</b> · ' +
+      'التغطية ' + all.length + ' من ٢٠ (١٠ مراحل × أبيض/أسود)</div>';
+    out += coverageGrid();
+    out += '<div class="dim" style="margin-top:6px">' +
+      ((cs.total || 0) === 0 ? 'المكتبة لسه فاضية — كل المراحل بتظهر بصورة مؤقتة.' : 'المقاطع اللي مش موجودة أو لسه ما اتأكدتش بتظهر مؤقتة، واللعبة بتكمل عادي.') +
+      '</div>';
+    out += '<button class="btn ghost" data-act="synclips" style="margin-top:10px">تحديث المكتبة</button>';
+    out += '</div>';
+
+    out += '<div class="sec"><h2>التحديث</h2></div>';
+    out += '<div class="card small">';
+    out += '<div class="dim">التحديث بيحصل لوحده.</div>';
+    if (window.WolvesShell && window.WolvesShell.checkAppUpdate) {
+      out += '<button class="btn ghost" data-act="appupdate" style="margin-top:10px">تحقق من التحديث</button>';
+    }
+    out += '</div>';
+
+    out += '<div class="sec"><h2>البيانات</h2></div>';
+    out += '<div class="card small dim">كل حاجة متخزنة على الموبايل بس، مفيش سيرفر ولا حساب.</div>';
+    out += '<button class="btn ghost" data-act="reset" style="margin-top:10px;color:#ff8a8a">حذف كل البيانات</button>';
+    return out;
+  }
+
+  var ICONS = {
+    battle: '<path d="M12 3l7 3v5.5c0 4.2-3 7.4-7 9-4-1.6-7-4.8-7-9V6z"/>' +
+            '<path d="M9 11.5l2.2 2.2L15.5 9.5"/>',
+    habits: '<circle cx="7" cy="7.5" r="1.7"/><circle cx="12" cy="5.8" r="1.7"/>' +
+            '<circle cx="17" cy="7.5" r="1.7"/><path d="M12 11c-3.2 0-5.5 2.2-5.5 4.6 0 1.7 1.3 2.9 3 2.9 1 0 1.7-.5 2.5-.5s1.5.5 2.5.5c1.7 0 3-1.2 3-2.9C17.5 13.2 15.2 11 12 11z"/>',
+    history: '<path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+    settings: '<circle cx="12" cy="12" r="3.2"/>' +
+              '<path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7"/>'
+  };
+  function iconSVG(name) {
+    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || '') + '</svg>';
+  }
+
+  function navEl() {
+    var tabs = [
+      ['battle', 'المعركة'],
+      ['habits', 'عاداتي'],
+      ['history', 'السجل'],
+      ['settings', 'إعدادات']
+    ];
+    var nav = document.createElement('div');
+    nav.className = 'nav';
+    tabs.forEach(function (t) {
+      var b = document.createElement('button');
+      b.className = ui.tab === t[0] ? 'on' : '';
+      b.setAttribute('data-act', 'tab');
+      b.setAttribute('data-tab', t[0]);
+      b.innerHTML = '<span class="ic">' + iconSVG(t[0]) + '</span><span>' + t[1] + '</span>';
+      nav.appendChild(b);
+    });
+    return nav;
+  }
+
+  /* ================= شاشة المعركة ================= */
+
+  function renderOverlay() {
+    var ov = document.getElementById('overlay');
+    var o = ui.overlay;
+    var t = today();
+    var r = o.result;
+    var stage = o.stage;
+    var outcome = o.outcome;
+    var whiteWon = outcome === 'white';
+    var html = '';
+
+    html += '<div class="ovtop"><div class="small">المرحلة ' + stage + ' من ١٠ · ' +
+      (whiteWon ? 'الأبيض كسب' : 'الأسود كسب') + '</div>' +
+      '<button class="x" data-act="closeov">✕</button></div>';
+
+    html += '<div class="ovbody">';
+    if (ui.clipState === 'playing' && ui.clipUrl) {
+      html += '<video id="battle-video" src="' + esc(ui.clipUrl) + '" playsinline controls autoplay muted></video>';
+      html += '<button class="btn ghost" data-act="sound" style="max-width:200px">🔊 صوت</button>';
+      if (!ui.clipVerified) {
+        html += '<div class="tiny" style="color:#f2c14e;text-align:center">مقطع مبدئي — لسه ما اتأكدش من شكله النهائي</div>';
+      }
+    } else if (ui.clipState === 'loading') {
+      html += '<div class="still"><div class="pair">' + wolfSVG('white', stage) + wolfSVG('black', stage) + '</div>' +
+        '<div class="tmp">بنجهز المقطع...</div></div>';
+    } else {
+      html += '<div class="still">' +
+        '<div class="tmp">مؤقت — المقطع لسه مش موجود</div>' +
+        '<div class="pair">' + wolfSVG('white', stage, !whiteWon) + wolfSVG('black', stage, whiteWon) + '</div>' +
+        '<div class="small dim" style="padding:0 14px;text-align:center">المرحلة ' + stage + ' · ' +
+        (whiteWon ? 'الذئب الأبيض هو اللي كسب' : 'الذئب الأسود هو اللي كسب') + '</div>' +
+        '</div>';
+    }
+    var diff = Math.abs(r.score);
+    html += '<div class="ovcap">' + (whiteWon ? 'الذئب الأبيض كسب النهارده' : 'الذئب الأسود كسب النهارده') +
+      '<small>' + (r.score === 0 ? 'تعادل، والتعادل للأسود' : 'فرق ' + diff + ' في الأوزان') +
+      ' · أبيض ' + r.goodDone + ' / أسود ' + r.badDone + '</small></div>';
+    html += '</div>';
+
+    ov.innerHTML = html;
+    ov.classList.remove('hidden');
+    ov.setAttribute('aria-hidden', 'false');
+
+    var v = document.getElementById('battle-video');
+    if (v) {
+      v.addEventListener('error', function () {
+        ui.clipState = 'placeholder';
+        renderOverlay();
+      });
+    }
+  }
+
+  async function openBattle() {
+    var t = today();
+    var r = L.dayResult(state, t);
+    var lv = L.level(state, t);
+    ui.overlay = { stage: lv.level, outcome: r.outcome, result: r };
+    ui.clipState = 'loading';
+    ui.clipUrl = null;
+    renderOverlay();
+    var url = null;
+    try { url = await clipFor(lv.level, r.outcome); } catch (e) {}
+    var entry = clipEntry(state.manifest, lv.level, r.outcome);
+    ui.clipUrl = url;
+    ui.clipVerified = !!(entry && entry.verified);
+    ui.clipState = url ? 'playing' : 'placeholder';
+    renderOverlay();
+  }
+
+  function closeOverlay() {
+    ui.overlay = null;
+    ui.clipState = 'idle';
+    if (ui.clipUrl) { try { URL.revokeObjectURL(ui.clipUrl); } catch (e) {} }
+    ui.clipUrl = null;
+    var ov = document.getElementById('overlay');
+    ov.classList.add('hidden');
+    ov.setAttribute('aria-hidden', 'true');
+    ov.innerHTML = '';
+  }
+
+  /* ================= الأحداث ================= */
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!el) return;
+    var act = el.getAttribute('data-act');
+
+    if (act === 'tab') {
+      ui.tab = el.getAttribute('data-tab');
+      if (ui.tab !== 'habits') ui.form = null;
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (act === 'toggle') {
+      var id = el.getAttribute('data-id');
+      var t = today();
+      if (!state.log[t]) state.log[t] = {};
+      state.log[t][id] = state.log[t][id] === true ? false : true;
+      if (!state.log[t][id]) delete state.log[t][id];
+      save();
+      render();
+      return;
+    }
+    if (act === 'fight') { openBattle(); return; }
+    if (act === 'closeov') { closeOverlay(); return; }
+    if (act === 'sound') {
+      var v = document.getElementById('battle-video');
+      if (v) { v.muted = false; v.play().catch(function () {}); }
+      return;
+    }
+    if (act === 'newhabit') {
+      ui.form = { id: null, name: '', type: 'good', weight: 5, mode: 'daily', days: [0, 1, 2, 3, 4, 5, 6], perWeek: 2 };
+      render();
+      return;
+    }
+    if (act === 'edithabit') {
+      var hid = el.getAttribute('data-id');
+      var h = state.habits.filter(function (x) { return x.id === hid; })[0];
+      if (h) {
+        var sch = L.schedOf(h);
+        ui.form = {
+          id: h.id, name: h.name, type: h.type, weight: h.weight,
+          mode: sch.mode === 'quota' ? 'quota' : (sch.days.length === 7 ? 'daily' : 'days'),
+          days: sch.mode === 'quota' ? [0, 1, 2, 3, 4, 5, 6] : sch.days.slice(),
+          perWeek: sch.mode === 'quota' ? sch.perWeek : 2
+        };
+        render();
+      }
+      return;
+    }
+    if (act === 'delhabit') {
+      var did = el.getAttribute('data-id');
+      var dh = state.habits.filter(function (x) { return x.id === did; })[0];
+      if (dh && confirm('تحذف عادة «' + dh.name + '»؟ الأيام القديمة هتفضل في السجل.')) {
+        var day = today();
+        dh.archivedOn = day;
+        if (L.daysBetween(dh.createdOn, day) === 0) {
+          state.habits = state.habits.filter(function (x) { return x.id !== did; });
+        }
+        save();
+        render();
+      }
+      return;
+    }
+    if (act === 'cancelhabit') { ui.form = null; render(); return; }
+    if (act === 'ftype') {
+      if (!ui.form) return;
+      syncForm();
+      ui.form.type = el.getAttribute('data-v');
+      render();
+      return;
+    }
+    if (act === 'fmode') {
+      if (!ui.form) return;
+      syncForm();
+      ui.form.mode = el.getAttribute('data-v');
+      /* لو جاي من "كل يوم"، نبدأ بتحديد يوم واحد بس عشان يختار براحته */
+      if (ui.form.mode === 'days' && (ui.form.days.length === 7 || !ui.form.days.length)) {
+        ui.form.days = [L.weekdayOf(today())];
+      }
+      render();
+      return;
+    }
+    if (act === 'fday') {
+      if (!ui.form) return;
+      syncForm();
+      var dv = +el.getAttribute('data-v');
+      var di = ui.form.days.indexOf(dv);
+      if (di >= 0) ui.form.days.splice(di, 1); else ui.form.days.push(dv);
+      if (!ui.form.days.length) ui.form.days = [dv];
+      render();
+      return;
+    }
+    if (act === 'fper') {
+      if (!ui.form) return;
+      syncForm();
+      ui.form.perWeek = Math.max(1, Math.min(7, (ui.form.perWeek || 1) + (+el.getAttribute('data-v'))));
+      render();
+      return;
+    }
+    if (act === 'savehabit') {
+      var nameEl = document.getElementById('f-name');
+      var wEl = document.getElementById('f-weight');
+      var name = (nameEl ? nameEl.value : '').trim();
+      var weight = wEl ? Math.max(1, Math.min(10, +wEl.value || 1)) : 5;
+      if (!name) { toast('اكتب اسم العادة'); return; }
+      var sched;
+      if (ui.form.mode === 'quota') {
+        sched = { mode: 'quota', perWeek: Math.max(1, Math.min(7, ui.form.perWeek || 1)) };
+      } else if (ui.form.mode === 'days') {
+        sched = { mode: 'days', days: (ui.form.days.length ? ui.form.days.slice() : [L.weekdayOf(today())]) };
+      } else {
+        sched = { mode: 'days', days: [0, 1, 2, 3, 4, 5, 6] };
+      }
+      if (ui.form.id) {
+        state.habits.forEach(function (x) {
+          if (x.id === ui.form.id) { x.name = name; x.type = ui.form.type; x.weight = weight; x.sched = sched; }
+        });
+      } else {
+        state.habits.push({
+          id: uid(), name: name, type: ui.form.type, weight: weight, sched: sched, createdOn: today()
+        });
+      }
+      ui.form = null;
+      save();
+      render();
+      toast('اتحفظت');
+      return;
+    }
+    if (act === 'synclips') { syncClips(true); return; }
+    if (act === 'appupdate') {
+      try { window.WolvesShell.checkAppUpdate(); } catch (e) {}
+      return;
+    }
+    if (act === 'reset') {
+      if (confirm('هتحذف كل العادات والسجل من الموبايل. متأكد؟')) {
+        state = blankState();
+        save();
+        ui.form = null;
+        render();
+        toast('اتحذف كله');
+      }
+      return;
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'f-weight') {
+      var out = document.getElementById('f-weight-val');
+      if (out) out.textContent = e.target.value;
+    }
+  });
+
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.getAttribute && e.target.getAttribute('data-act') === 'sethour') {
+      state.dayStartHour = +e.target.value || 0;
+      save();
+      render();
+      toast('بقى اليوم يبدأ ' + (state.dayStartHour < 10 ? '0' : '') + state.dayStartHour + ':00');
+    }
+  });
+
+  /* ================= التشغيل ================= */
+
+  if (/wolfsheet=1/.test(location.search)) {
+    wolfSheet();
+    return;
+  }
+  render();
+  setTimeout(function () { syncClips(false); }, 900);
+})();
+
+</script>
+</body>
+</html>
