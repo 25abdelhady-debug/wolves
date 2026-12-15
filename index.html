@@ -162,11 +162,11 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .scene svg{width:100%;height:100%;display:block;overflow:visible}
 
 /* ===== شعاع المعركة المتحرك (أنمي) ===== */
-.beam-halo{opacity:.22;animation:beamHalo .9s ease-in-out infinite}
+.beam-halo{opacity:.22;animation:beamHalo .55s ease-in-out infinite}
 .beam-mid{animation:beamMid .9s ease-in-out infinite}
-.beam-core{animation:beamCore .9s ease-in-out infinite}
-.beam-core.pulse{animation:beamPulse .9s ease-out infinite}
-.mouth-glow{animation:mouthGlow .9s ease-in-out infinite}
+.beam-core{animation:beamCore .55s ease-in-out infinite, beamFlicker 3.4s linear infinite}
+.beam-core.pulse{animation:beamPulse .6s ease-out infinite}
+.mouth-glow{animation:mouthGlow .55s ease-in-out infinite}
 .spark{animation:sparkFly .9s linear infinite}
 @keyframes beamHalo{0%,100%{opacity:.16}50%{opacity:.34}}
 @keyframes beamMid{0%,100%{opacity:.6}50%{opacity:.85}}
@@ -221,13 +221,70 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .warn{margin:8px 0;padding:10px 12px;border-radius:12px;background:#241d0d;border:1px solid #5a4a1f;color:#ffd479;font-size:12px;line-height:1.5}
 .warn.red{background:#241012;border-color:#5a2222;color:#ff9d9d}
 
+/* ===== حركة الذئاب ===== */
+.wolf-breathe,.wolf-lean,.wolf-twitch,.wolf-shake{transform-box:fill-box}
+.wolf-breathe{transform-origin:50% 100%;
+  animation:wolfBreath calc(4.6s - var(--lvl) * 0.36s) ease-in-out infinite}
+@keyframes wolfBreath{0%,100%{transform:scale(1,1)}50%{transform:scale(1.017,0.986)}}
+.wolf-lean{transform-origin:50% 100%;
+  animation:wolfLean calc(9s - var(--lvl) * 0.6s) ease-in-out infinite}
+@keyframes wolfLean{0%,100%{transform:rotate(calc(-0.4deg * var(--lvln,1)))}50%{transform:rotate(calc(0.5deg * var(--lvln,1)))}}
+.wolf-twitch{transform-origin:50% 100%;
+  animation:wolfTwitch 8.7s linear infinite;animation-delay:calc(var(--lvl) * -0.9s)}
+@keyframes wolfTwitch{
+  0%,95.5%,100%{transform:rotate(0deg) translate(0,0)}
+  96.4%{transform:rotate(0.55deg) translate(0.5px,0)}
+  97.4%{transform:rotate(-0.35deg) translate(-0.4px,0)}
+  98.4%{transform:rotate(0.2deg) translate(0.2px,0)}
+}
+/* اهتزاز خفيف ١–٢ بكسل لما الشعاع شغال، وأقل مع المستوى الأعلى */
+.wolf-shake{animation:wolfShake 1.15s ease-in-out infinite;
+  animation-play-state:paused}
+.scene.live .wolf-shake{animation-play-state:running}
+@keyframes wolfShake{
+  0%,100%{transform:translate(0,0)}
+  25%{transform:translate(calc(0.9px * var(--shk,1)),calc(-0.6px * var(--shk,1)))}
+  50%{transform:translate(calc(-0.7px * var(--shk,1)),calc(0.7px * var(--shk,1)))}
+  75%{transform:translate(calc(0.5px * var(--shk,1)),calc(0.4px * var(--shk,1)))}
+}
+.wolf-anim{--shk:calc(1.6 - var(--hp, 0.3) * 1.1);--lvln:calc(0.55 + var(--hp, 0.3) * 0.7)}
+.wolf-scale{transition:transform .45s ease}
+
+/* ===== الشعاع: وميض/كسر + جريان + توهج العين ===== */
+.beam-run{opacity:0;animation:beamRun 1.1s linear infinite}
+@keyframes beamRun{
+  0%{transform:translate(0,0);opacity:0}
+  15%{opacity:.9}
+  85%{opacity:.9}
+  100%{transform:translate(var(--dx),var(--dy));opacity:0}
+}
+@keyframes beamFlicker{
+  0%,88%,100%{opacity:1}
+  89%{opacity:.35}
+  90.5%{opacity:1}
+  92%{opacity:.2}
+  93.5%{opacity:1}
+}
+.eye-glow{animation:eyePulse calc(3.2s - var(--lvl) * 0.22s) ease-in-out infinite;
+  opacity:calc(0.35 + var(--lvl) * 0.13)}
+.eye-core{animation:eyePulse calc(3.2s - var(--lvl) * 0.22s) ease-in-out infinite;
+  opacity:calc(0.55 + var(--lvl) * 0.09)}
+@keyframes eyePulse{0%,100%{opacity:.55}50%{opacity:1}}
+
+@media (prefers-reduced-motion: reduce){
+  .wolf-breathe,.wolf-lean,.wolf-twitch,.wolf-shake,.eye-glow,.eye-core,.beam-run{animation:none !important}
+  .beam-core{animation:none !important;opacity:.95}
+  .beam-wave{display:none}
+  .scene.live .wolf-shake{animation:none !important}
+}
+
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div id="toast" class="toast hidden"></div>
-<script>window.__WEB_VERSION__ = 4;</script>
-<script>window.__SHAPES__ = {"white":[{"s":"shapes/white-1.png","w":800,"h":216,"ax":0.998,"ay":0.8141},{"s":"shapes/white-2.png","w":800,"h":677,"ax":0.99,"ay":0.63},{"s":"shapes/white-3.png","w":800,"h":522,"ax":0.9941,"ay":0.5468},{"s":"shapes/white-4.png","w":760,"h":800,"ax":0.999,"ay":0.2259},{"s":"shapes/white-5.png","w":709,"h":800,"ax":0.999,"ay":0.2126}],"black":[{"s":"shapes/black-1.png","w":800,"h":216,"ax":0.998,"ay":0.8141},{"s":"shapes/black-2.png","w":800,"h":677,"ax":0.99,"ay":0.63},{"s":"shapes/black-3.png","w":800,"h":522,"ax":0.9941,"ay":0.5468},{"s":"shapes/black-4.png","w":760,"h":800,"ax":0.999,"ay":0.2259},{"s":"shapes/black-5.png","w":709,"h":800,"ax":0.999,"ay":0.2126}]};</script>
+<script>window.__WEB_VERSION__ = 5;</script>
+<script>window.__SHAPES__ = {"white":[{"s":"shapes/white-1.png","w":800,"h":216,"ax":0.998,"ay":0.8141,"ex":0.891,"ey":0.649},{"s":"shapes/white-2.png","w":800,"h":677,"ax":0.99,"ay":0.63,"ex":0.971,"ey":0.504},{"s":"shapes/white-3.png","w":800,"h":522,"ax":0.9941,"ay":0.5468,"ex":0.889,"ey":0.422},{"s":"shapes/white-4.png","w":760,"h":800,"ax":0.999,"ay":0.2259,"ex":0.891,"ey":0.169},{"s":"shapes/white-5.png","w":709,"h":800,"ax":0.999,"ay":0.2126,"ex":0.881,"ey":0.163}],"black":[{"s":"shapes/black-1.png","w":800,"h":216,"ax":0.998,"ay":0.8141,"ex":0.891,"ey":0.649},{"s":"shapes/black-2.png","w":800,"h":677,"ax":0.99,"ay":0.63,"ex":0.971,"ey":0.504},{"s":"shapes/black-3.png","w":800,"h":522,"ax":0.9941,"ay":0.5468,"ex":0.889,"ey":0.422},{"s":"shapes/black-4.png","w":760,"h":800,"ax":0.999,"ay":0.2259,"ex":0.891,"ey":0.169},{"s":"shapes/black-5.png","w":709,"h":800,"ax":0.999,"ay":0.2126,"ex":0.881,"ey":0.163}]};</script>
 <script>
 /* لعبة الذئبين — منطق اللعبة (نقي، بدون واجهة) */
 (function (root) {
@@ -446,13 +503,22 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
     var earned = 0, possible = 0;
 
-    /* جزء الأيام المجدولة */
+    /* جزء الأيام المجدولة (الأيام اللي خلصت) */
     var d = start, guard = 0;
     while (daysBetween(d, today) > 0 && guard++ < 2000) {
       var r = dayResult(state, d);
       earned += r.earned;
       possible += r.possible;
       d = addDays(d, 1);
+    }
+
+    /* اليوم الحالي: بيتحسب لايف أول ما يسجل فيه حاجة، عشان النسبة والشكل يتحركوا فورًا.
+       لو لسه ما سجلش خالص، اليوم ما بيتحسبش عشان ما ينزلش النسبة من غير سبب. */
+    var todayR = dayResult(state, today);
+    if (todayR.scheduled > 0 && todayR.logged) {
+      earned += todayR.earned;
+      possible += todayR.possible;
+      completedDays += 1;
     }
 
     /* جزء العادات الأسبوعية */
@@ -948,8 +1014,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
      كل شعاع بيطلع من بق صاحبه وبيتقابل مع التاني في نقطة واحدة ثابتة
      في نص المسافة بينهم، فالشعاعين دايمًا على خط واحد ومتقابلين مهما كان
      ارتفاع البق مختلف. سمك الشعاع بيكبر مع قوة صاحبه. */
-  var MEET_X = 150;           /* منتصف الكادر بالظبط — نفس النقطة في كل المراحل */
-  var MEET_Y = 64;            /* ارتفاع نقطة الالتقاء في الكادر (ثابت في كل المراحل) */
 
   function ribbon(p0, p1, w0, w1) {
     /* خط مستقيم تقريبًا من البق لنقطة الالتقاء (انحناءة خفيفة جدًا للشكل) */
@@ -974,15 +1038,40 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
   /* شعاع متحرك على طريقة الأنمي: قلب مضيء بينبض، هالة حواليه، وشرر بيتطاير.
      شدة الشعاع وعرضه بيزيدوا مع مستوى صاحبه. */
+  /* شعاع بموجة صغيرة بتتحرك على طوله (بتتحسب كل فريم) */
+  function wavy(p0, p1, w0, w1, amp, phase) {
+    var dx = p1.x - p0.x, dy = p1.y - p0.y, len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var nx = -dy / len, ny = dx / len;
+    var n = 16, top = [], bot = [];
+    for (var i = 0; i <= n; i++) {
+      var t = i / n;
+      var off = amp * Math.sin(phase + t * 5.2) * Math.sin(Math.PI * t);
+      var x = p0.x + dx * t + nx * off, y = p0.y + dy * t + ny * off;
+      var w = w0 + (w1 - w0) * t;
+      top.push((x + nx * w).toFixed(1) + ',' + (y + ny * w).toFixed(1));
+      bot.push((x - nx * w).toFixed(1) + ',' + (y - ny * w).toFixed(1));
+    }
+    return top.concat(bot.reverse()).join(' ');
+  }
+
   function beamPath(from, to, level, kind) {
     var col = kind === 'white' ? '#dbe8ff' : '#ffd6d6';
     var w = 1.7 + (level || 1) * 0.85;
+    var amp = 0.7 + (level || 1) * 0.22;
     var fx = from.x.toFixed(1), fy = from.y.toFixed(1);
+    var dx = (to.x - from.x).toFixed(1), dy = (to.y - from.y).toFixed(1);
+    var dat = ' data-x0="' + from.x.toFixed(2) + '" data-y0="' + from.y.toFixed(2) +
+      '" data-x1="' + to.x.toFixed(2) + '" data-y1="' + to.y.toFixed(2) +
+      '" data-w0="' + (w * 0.92).toFixed(2) + '" data-w1="' + (w * 0.58).toFixed(2) +
+      '" data-amp="' + amp.toFixed(2) + '"';
     return '<g class="beam">' +
       '<polygon class="beam-halo" points="' + ribbon(from, to, w * 1.7, w * 1.12) + '" fill="url(#beam' + kind + ')" filter="url(#soft)"/>' +
-      '<polygon class="beam-mid" points="' + ribbon(from, to, w * 0.95, w * 0.6) + '" fill="url(#beam' + kind + ')" opacity=".75"/>' +
+      '<polygon class="beam-mid" points="' + ribbon(from, to, w * 0.95, w * 0.6) + '" fill="url(#beam' + kind + ')" opacity=".55"/>' +
+      '<polygon class="beam-wave" points="' + ribbon(from, to, w * 0.92, w * 0.58) + '" fill="url(#beam' + kind + ')" opacity=".55"' + dat + '/>' +
+      '<polygon class="beam-run" points="' + ribbon({ x: from.x, y: from.y }, { x: from.x + (+dx) * 0.16, y: from.y + (+dy) * 0.16 }, w * 0.5, w * 0.32) +
+        '" fill="#ffffff" style="--dx:' + dx + 'px;--dy:' + dy + 'px"/>' +
       '<polygon class="beam-core pulse" points="' + ribbon(from, to, w * 0.7, w * 0.42) + '" fill="' + col + '" opacity="0"/>' +
-      '<polygon class="beam-core" points="' + ribbon(from, to, w * 0.42, w * 0.26) + '" fill="#ffffff"/>' +
+      '<polygon class="beam-core" points="' + ribbon(from, to, w * 0.5, w * 0.32) + '" fill="#ffffff"/>' +
       '<circle class="mouth-glow" cx="' + fx + '" cy="' + fy + '" r="' + (6 + w * 1.1).toFixed(1) +
         '" fill="url(#mouth' + kind + ')"/>' +
       '<circle cx="' + fx + '" cy="' + fy + '" r="' + (1.6 + w * 0.24).toFixed(1) + '" fill="#ffffff" opacity=".95"/>' +
@@ -991,8 +1080,9 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
   /* شرر بيتطاير من نقطة — الحجم والعدد بيكبروا مع القوة */
   function sparksAt(x, y, level, kind) {
-    var n = 6 + Math.max(1, Math.min(4, level || 1));
-    var spread = 6 + (level || 1) * 1.8;
+    var lv = Math.max(1, Math.min(5, level || 1));
+    var n = 8 + lv * 2;
+    var spread = 6 + lv * 2.1;
     var col = kind === 'white' ? '#eaf2ff' : '#ffe0e0';
     var g = '<g class="sparks">';
     for (var i = 0; i < n; i++) {
@@ -1001,7 +1091,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       var dx = Math.cos(a) * d, dy = Math.sin(a) * d - 1.5;
       var delay = ((i * 173) % 900) / 1000;
       g += '<circle class="spark" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' +
-        (0.9 + (i % 3) * 0.34).toFixed(2) + '" fill="' + col + '" style="--dx:' + dx.toFixed(1) +
+        (0.8 + lv * 0.14 + (i % 3) * 0.34).toFixed(2) + '" fill="' + col + '" style="--dx:' + dx.toFixed(1) +
         'px;--dy:' + dy.toFixed(1) + 'px;animation-delay:' + delay.toFixed(2) + 's"/>';
     }
     return g + '</g>';
@@ -1046,23 +1136,44 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var dx = (118 - dw) / 2, dy = 112 - dh;
     var ax = (typeof e === 'object' && typeof e.ax === 'number') ? e.ax : 1;
     var ay = (typeof e === 'object' && typeof e.ay === 'number') ? e.ay : MOUTH_FRAC;
+    var ex = (typeof e === 'object' && typeof e.ex === 'number') ? e.ex : (ax - 0.12);
+    var ey = (typeof e === 'object' && typeof e.ey === 'number') ? e.ey : (ay - 0.12);
     return {
       markup: '<image class="wolfimg" href="' + esc(src) + '" x="0" y="0" width="118" height="112" ' +
         'preserveAspectRatio="xMidYMax meet" />' +
         /* لو الصورة مش موجودة في الحزمة: الرسم الاحتياطي بيبان مكانها */
         '<g class="wolffallback" opacity="0">' + wolfBody(level, kind) + '</g>',
-      nose: { x: dx + dw * ax, y: dy + dh * ay }
+      nose: { x: dx + dw * ax, y: dy + dh * ay },
+      eye: { x: dx + dw * ex, y: dy + dh * ey },
+      dw: dw, dh: dh
     };
+  }
+
+  /* توهج العين: بيتحرك مع الجسم، ولونه حسب الجهة، وقوته حسب المستوى */
+  function eyeGlow(fig, kind, level) {
+    if (!fig.eye) return '';
+    var ex = fig.eye.x, ey = fig.eye.y;
+    var r = Math.max(0.9, fig.dw * 0.016);
+    return '<circle class="eye-glow" cx="' + ex.toFixed(1) + '" cy="' + ey.toFixed(1) + '" r="' + (r * 2.2).toFixed(1) +
+      '" fill="url(#eye' + kind + ')" style="--lvl:' + level + '"/>' +
+      '<circle class="eye-core" cx="' + ex.toFixed(1) + '" cy="' + ey.toFixed(1) + '" r="' + r.toFixed(1) +
+      '" fill="' + (kind === 'white' ? '#eaf3ff' : '#ffe2e2') + '" style="--lvl:' + level + '"/>';
   }
 
   function sceneSVG(lvs, fought) {
     var beams = (lvs.whiteHealth >= 0.30 || lvs.blackHealth >= 0.30);
     var figW = wolfFigure(lvs.whiteLevel, 'white'), figB = wolfFigure(lvs.blackLevel, 'black');
+    /* الحجم بيتغير مع النسبة: أصغر وأضعف عند ٠٪ وأكبر عند ١٠٠٪، والقدمين ثابتين على خط الأرض */
+    var kW = 0.86 + lvs.whiteHealth * 0.26, kB = 0.86 + lvs.blackHealth * 0.26;
+    var scaleAbout = function (nose, k) {
+      return { x: 59 + (nose.x - 59) * k, y: 112 + (nose.y - 112) * k };
+    };
+    var noseB = scaleAbout(figB.nose, kB), noseW = scaleAbout(figW.nose, kW);
     /* المسافة بين بق الاتنين في الإطار: الأبيض مرسوم عند ٢٩٠ بالعكس، والأسود عند ١٠ */
-    var mouthB = { x: 10 + figB.nose.x, y: figB.nose.y };
-    var mouthW = { x: 290 - figW.nose.x, y: figW.nose.y };
-    /* نقطة الالتقاء: نقطة واحدة ثابتة (منتصف الكادر) في كل المراحل الخمسة */
-    var meet = { x: MEET_X, y: MEET_Y };
+    var mouthB = { x: 10 + noseB.x, y: noseB.y };
+    var mouthW = { x: 290 - noseW.x, y: noseW.y };
+    /* نقطة الالتقاء: نص المسافة بالظبط بين بق الاتنين — الشعاعين بيبقوا متساويين في الطول */
+    var meet = { x: (mouthB.x + mouthW.x) / 2, y: (mouthB.y + mouthW.y) / 2 };
     var meetB = { x: meet.x - 10, y: meet.y };          /* محلي للأسود */
     var meetW = { x: 290 - meet.x, y: meet.y };         /* محلي للأبيض */
     var defs = '<defs>' +
@@ -1074,6 +1185,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       '<radialGradient id="mouthblack"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset=".45" stop-color="#ff9c9c" stop-opacity=".5"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient>' +
       '<radialGradient id="clashwhite"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset=".4" stop-color="#bcd4ff" stop-opacity=".45"/><stop offset="1" stop-color="#5b8dff" stop-opacity="0"/></radialGradient>' +
       '<radialGradient id="clashblack"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset=".4" stop-color="#ffc0c0" stop-opacity=".45"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="eyewhite"><stop offset="0" stop-color="#cfe4ff" stop-opacity=".95"/><stop offset=".45" stop-color="#5b8dff" stop-opacity=".55"/><stop offset="1" stop-color="#5b8dff" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="eyeblack"><stop offset="0" stop-color="#ffd6d6" stop-opacity=".95"/><stop offset=".45" stop-color="#ff3b3b" stop-opacity=".6"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient>' +
       '<filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.5"/></filter>' +
       '</defs>';
     var ground = '<ellipse cx="150" cy="112" rx="142" ry="9" fill="#0a0d13"/>';
@@ -1083,10 +1196,18 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var toB = meetB, toW = meetW;
     if (beams && fought && whiteWins) toW = { x: 290 - mouthB.x, y: mouthB.y };
     if (beams && fought && blackWins) toB = { x: mouthW.x - 10, y: mouthW.y };
-    var black = '<g transform="translate(10,0)">' + figB.markup +
-      (beams ? beamPath(figB.nose, toB, lvs.blackLevel, 'black') : '') + '</g>';
-    var white = '<g transform="translate(290,0) scale(-1,1)">' + figW.markup +
-      (beams ? beamPath(figW.nose, toW, lvs.whiteLevel, 'white') : '') + '</g>';
+    var anim = function (level, health, k, fig, kind, to) {
+      return '<g class="wolf-shake"><g class="wolf-lean"><g class="wolf-twitch"><g class="wolf-breathe">' +
+        '<g class="wolf-scale" transform="translate(59,112) scale(' + k.toFixed(3) + ') translate(-59,-112)">' +
+        fig.markup + eyeGlow(fig, kind, level) + '</g></g></g></g></g>' +
+        (beams ? beamPath(scaleAbout(fig.nose, k), to, level, kind) : '');
+    };
+    var black = '<g transform="translate(10,0)" class="wolf-anim" style="--lvl:' + lvs.blackLevel +
+      ';--hp:' + lvs.blackHealth.toFixed(3) + '">' +
+      anim(lvs.blackLevel, lvs.blackHealth, kB, figB, 'black', toB) + '</g>';
+    var white = '<g transform="translate(290,0) scale(-1,1)" class="wolf-anim" style="--lvl:' + lvs.whiteLevel +
+      ';--hp:' + lvs.whiteHealth.toFixed(3) + '">' +
+      anim(lvs.whiteLevel, lvs.whiteHealth, kW, figW, 'white', toW) + '</g>';
     /* الأضعف بيترسم فوق، عشان شعاعه القصير يفضل باين قدام شعاع الأقوى */
     var order = (lvs.blackLevel > lvs.whiteLevel) ? [black, white] : [white, black];
     var hit = '';
@@ -1133,6 +1254,35 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     app.innerHTML = html;
     app.appendChild(navEl());
     hookWolfImages();
+    startWave();
+  }
+
+  /* حلقة الموجة: بتعيد حساب شكل شعاع الموجة كل فريم — وبتقف مع «تقليل الحركة» */
+  var waveRaf = 0;
+  function reducedMotion() {
+    try { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+    catch (e) { return false; }
+  }
+  function waveStep() {
+    waveRaf = 0;
+    if (reducedMotion()) return;
+    var els = document.querySelectorAll('.beam-wave');
+    if (!els.length) return;
+    var t = Date.now() / 1000;
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      var p0 = { x: +el.getAttribute('data-x0'), y: +el.getAttribute('data-y0') };
+      var p1 = { x: +el.getAttribute('data-x1'), y: +el.getAttribute('data-y1') };
+      var w0 = +el.getAttribute('data-w0'), w1 = +el.getAttribute('data-w1');
+      var amp = +el.getAttribute('data-amp');
+      el.setAttribute('points', wavy(p0, p1, w0, w1, amp, t * 5.5 + (i ? 1.9 : 0)));
+    }
+    waveRaf = requestAnimationFrame(waveStep);
+  }
+  function startWave() {
+    if (reducedMotion() || waveRaf) return;
+    if (!document.querySelector('.beam-wave')) return;
+    waveRaf = requestAnimationFrame(waveStep);
   }
 
   /* لو صورة الشكل ما اتحملتش (مش في الحزمة ولا في النت) نعرض الرسم الاحتياطي */
@@ -1164,7 +1314,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>' +
       '<path d="M12 7v5.2l3.4 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
       '<span id="dayleft">' + leftText(leftMs) + '</span></div>';
-    out += '<div class="scene">' + sceneSVG(lvs, fought) + '</div>';
+    out += '<div class="scene' + (lvs.whiteHealth >= 0.30 || lvs.blackHealth >= 0.30 ? ' live' : '') + '">' + sceneSVG(lvs, fought) + '</div>';
     out += '<div class="row">';
 
     var wp = Math.round(lvs.whiteHealth * 100), bp = 100 - wp;
