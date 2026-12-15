@@ -34,7 +34,7 @@ button{font-family:inherit;font-size:inherit;color:inherit;background:none;borde
 .lvl b{color:var(--gold);font-size:15px}
 
 /* ===== كارت المعركة ===== */
-.arena{background:radial-gradient(120% 80% at 50% 0%,#1b2233 0%,#0d1017 70%);
+.arena{background:radial-gradient(120% 80% at 50% 0%,#28324a 0%,#151a26 70%);
   border:1px solid var(--line);border-radius:20px;padding:12px 10px 14px;position:relative;overflow:hidden}
 .arena .row{display:flex;align-items:stretch;justify-content:space-between;gap:4px}
 .fighter{flex:1;text-align:center;min-width:0}
@@ -159,13 +159,18 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .habit .hname.wrap{white-space:normal;line-height:1.25}
 .habit .hname small{display:block;color:var(--dim);font-size:11px}
 
+/* ===== مشهد المعركة ===== */
+.scene{height:186px;margin:-6px -4px 8px;display:flex;align-items:flex-end;justify-content:center}
+.scene svg{width:100%;height:100%;display:block;overflow:visible}
+
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div id="overlay" class="overlay hidden" aria-hidden="true"></div>
 <div id="toast" class="toast hidden"></div>
-<script>window.__WEB_VERSION__ = 1;</script>
+<script>window.__WEB_VERSION__ = 3;</script>
+<script>window.__SHAPES__ = {"white":[{"s":"shapes/white-1.png","w":800,"h":216,"ax":0.998,"ay":0.8141},{"s":"shapes/white-2.png","w":800,"h":677,"ax":0.99,"ay":0.63},{"s":"shapes/white-3.png","w":800,"h":522,"ax":0.9941,"ay":0.5468},{"s":"shapes/white-4.png","w":760,"h":800,"ax":0.999,"ay":0.2259},{"s":"shapes/white-5.png","w":709,"h":800,"ax":0.999,"ay":0.2126}],"black":[{"s":"shapes/black-1.png","w":800,"h":216,"ax":0.998,"ay":0.8141},{"s":"shapes/black-2.png","w":800,"h":677,"ax":0.99,"ay":0.63},{"s":"shapes/black-3.png","w":800,"h":522,"ax":0.9941,"ay":0.5468},{"s":"shapes/black-4.png","w":760,"h":800,"ax":0.999,"ay":0.2259},{"s":"shapes/black-5.png","w":709,"h":800,"ax":0.999,"ay":0.2126}]};</script>
 <script>
 /* لعبة الذئبين — منطق اللعبة (نقي، بدون واجهة) */
 (function (root) {
@@ -378,16 +383,33 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return { health: hh, days: completedDays, earned: earned, possible: possible };
   }
 
+  /* ٥ أشكال لكل ذئب: كل ٢٠٪ من الصحة شكل (٠–٢٠٪ = ١ ... ٨٠–١٠٠٪ = ٥) */
+  var LEVELS = 5;
   function levelOf(h) {
-    var l = 1 + Math.floor(h * 10);
+    var l = 1 + Math.floor(h * LEVELS);
     if (l < 1) l = 1;
-    if (l > 10) l = 10;
+    if (l > LEVELS) l = LEVELS;
     return l;
   }
 
   function level(state, today) {
     var r = health(state, today);
     return { level: levelOf(r.health), health: r.health, days: r.days };
+  }
+
+  /* كل ذئب مستواه لوحده: الأبيض بيقوى بنجاحه، والأسود بفشله.
+     كل وزن بيروح لجهة واحدة، فنقاط الاتنين بتكمل ١٠٠٪: أسود = ١ − أبيض. */
+  function levels(state, today) {
+    var r = health(state, today);
+    var w = r.health;
+    var b = 1 - w;
+    return {
+      whiteHealth: w,
+      blackHealth: b,
+      whiteLevel: levelOf(w),
+      blackLevel: levelOf(b),
+      days: r.days
+    };
   }
 
   /* أيام كاملة كسبها الأبيض ورا بعض. الأيام اللي مفيهاش حاجة مجدولة بتتخطى (مش بتقطع السلسلة). */
@@ -449,7 +471,9 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     dayResult: dayResult,
     health: health,
     levelOf: levelOf,
+    LEVELS: LEVELS,
     level: level,
+    levels: levels,
     whiteStreak: whiteStreak,
     history: history,
     weekCount: weekCount,
@@ -485,7 +509,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   })();
 
   var state = load();
-  var ui = { tab: 'battle', form: null, overlay: null, clipUrl: null, clipState: 'idle' };
+  var ui = { tab: 'battle', form: null };
 
   function today() { return L.dayKey(new Date(), state.dayStartHour); }
   function uid() { return 'h' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
@@ -497,6 +521,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       dayStartHour: 8,
       habits: [],
       log: {},
+      fought: {},
       manifest: null,
       clipsStatus: { have: 0, total: 0, syncing: false, lastSync: 0 }
     };
@@ -506,7 +531,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var s = null;
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
     if (!s || !s.habits) s = blankState();
-    if (!s.clipsStatus) s.clipsStatus = { have: 0, total: 0, syncing: false, lastSync: 0 };
+    if (!s.fought) s.fought = {};
     if (typeof s.dayStartHour !== 'number') s.dayStartHour = 8;
     if (!s.startOn) s.startOn = today();
     (s.habits || []).forEach(function (h) {
@@ -601,7 +626,174 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     toastT = setTimeout(function () { el.classList.add('hidden'); }, 2600);
   }
 
-  /* ================= رسم الذئاب (صورة مؤقتة) ================= */
+  /* ================= مشهد المعركة ================= */
+
+  /* ذئب واقف من الجنب بيبص لليمين (نفس الرسم بيتعكس للذئب التاني) */
+  function wolfBody(level, kind) {
+    var white = kind === 'white';
+    var fur = white ? '#eef4ff' : '#39414f';
+    var fur2 = white ? '#c6d4ee' : '#252b36';
+    var fur3 = white ? '#ffffff' : '#4b5568';
+    var eye = white ? '#5b8dff' : '#ff3b3b';
+    var sc = 0.9 + level * 0.042;
+    var lift = -(level - 1) * 0.45;
+    var o = '';
+    o += '<circle cx="58" cy="66" r="' + (36 + level * 5.2) + '" fill="url(#aura' + kind + ')" opacity="' + (0.28 + level * 0.05).toFixed(2) + '"/>';
+    o += '<g transform="translate(58,112) scale(' + (sc * 1.12).toFixed(3) + ') translate(-58,-112)">';
+    o += '<path d="M27 60 C13 54 4 39 10 26 C15 41 21 50 31 55 Z" fill="' + fur2 + '"/>';
+    o += '<path d="M31 56 C23 49 19 39 23 30 C26 41 29 49 35 54 Z" fill="' + fur + '"/>';
+    o += '<path d="M40 80 L47 80 L46 112 L40 112 Z" fill="' + fur2 + '"/>';
+    o += '<path d="M70 80 L76 80 L75 112 L69 112 Z" fill="' + fur2 + '"/>';
+    o += '<path d="M27 57 C35 48 53 46 66 50 L74 48 C83 52 88 61 86 73 C84 84 74 89 59 89 C43 89 29 85 25 73 C23 66 24 61 27 57 Z" fill="' + fur + '"/>';
+    o += '<g transform="translate(0,' + lift.toFixed(1) + ')">';
+    o += '<path d="M62 54 L75 34 L89 43 L76 62 Z" fill="' + fur + '"/>';
+    o += '<g transform="translate(88,42) scale(1.14) translate(-88,-42)">';
+    o += '<path d="M79 38 C84 29 96 28 101 35 C106 42 101 49 94 50 L83 50 C76 48 74 42 79 38 Z" fill="' + fur + '"/>';
+    o += '<path d="M95 41 L114 46 L95 50 Z" fill="' + fur + '"/>';
+    o += '<path d="M95 50 L109 55 L95 58 Z" fill="' + fur2 + '"/>';
+    o += '<path d="M112 44 L116 47 L112 49 Z" fill="#080a0e"/>';
+    o += '<path d="M80 34 L74 18 L89 28 Z" fill="' + fur2 + '"/>';
+    o += '<path d="M86 34 L84 17 L98 29 Z" fill="' + fur + '"/>';
+    o += '<path d="M88 31 L87 22 L95 29 Z" fill="' + fur2 + '"/>';
+    o += '<ellipse cx="93" cy="38" rx="' + (2.3 + level * 0.13).toFixed(2) + '" ry="2" fill="' + eye + '"/>';
+    if (level >= 3) o += '<path d="M84 33 L95 36" stroke="' + fur2 + '" stroke-width="2" stroke-linecap="round"/>';
+    if (level >= 4) o += '<path d="M74 44 L66 40 L74 52 Z" fill="' + fur3 + '"/>';
+    o += '</g>';
+    o += '</g>';
+    o += '<path d="M31 80 L38 80 L37 98 L42 112 L35 112 L29 98 Z" fill="' + fur + '"/>';
+    o += '<path d="M76 80 L83 80 L82 98 L87 112 L80 112 L74 98 Z" fill="' + fur + '"/>';
+    o += '</g>';
+    return o;
+  }
+
+  /* ===== الشعاع =====
+     كل شعاع بيطلع من بق صاحبه وبيتقابل مع التاني في نقطة واحدة ثابتة
+     في نص المسافة بينهم، فالشعاعين دايمًا على خط واحد ومتقابلين مهما كان
+     ارتفاع البق مختلف. سمك الشعاع بيكبر مع قوة صاحبه. */
+  var MEET_X = 150;           /* منتصف الكادر بالظبط — نفس النقطة في كل المراحل */
+  var MEET_Y = 64;            /* ارتفاع نقطة الالتقاء في الكادر (ثابت في كل المراحل) */
+
+  function ribbon(p0, p1, w0, w1) {
+    /* خط مستقيم تقريبًا من البق لنقطة الالتقاء (انحناءة خفيفة جدًا للشكل) */
+    var mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2;
+    var vx = p1.x - p0.x, vy = p1.y - p0.y, vl = Math.sqrt(vx * vx + vy * vy) || 1;
+    var cx = mx - (vy / vl) * 2.2, cy = my + (vx / vl) * 2.2;
+    var n = 14, top = [], bot = [];
+    for (var i = 0; i <= n; i++) {
+      var t = i / n, mt = 1 - t;
+      var x = mt * mt * p0.x + 2 * mt * t * cx + t * t * p1.x;
+      var y = mt * mt * p0.y + 2 * mt * t * cy + t * t * p1.y;
+      var dx = 2 * mt * (cx - p0.x) + 2 * t * (p1.x - cx);
+      var dy = 2 * mt * (cy - p0.y) + 2 * t * (p1.y - cy);
+      var len = Math.sqrt(dx * dx + dy * dy) || 1;
+      var nx = -dy / len, ny = dx / len;
+      var w = w0 + (w1 - w0) * t;
+      top.push((x + nx * w).toFixed(1) + ',' + (y + ny * w).toFixed(1));
+      bot.push((x - nx * w).toFixed(1) + ',' + (y - ny * w).toFixed(1));
+    }
+    return top.concat(bot.reverse()).join(' ');
+  }
+
+  function beamPath(from, to, level, kind) {
+    var col = kind === 'white' ? '#9cc4ff' : '#ff8a8a';
+    var w = 1.15 + (level || 1) * 0.55;
+    return '<g>' +
+      '<polygon points="' + ribbon(from, to, w * 2.3, w * 0.85) + '" fill="url(#beam' + kind + ')" opacity=".2"/>' +
+      '<polygon points="' + ribbon(from, to, w * 1.25, w * 0.5) + '" fill="url(#beam' + kind + ')" opacity=".7"/>' +
+      '<polygon points="' + ribbon(from, to, w * 0.45, w * 0.16) + '" fill="' + col + '" opacity=".9"/>' +
+      '<circle cx="' + from.x.toFixed(1) + '" cy="' + from.y.toFixed(1) + '" r="' + (2.2 + w * 0.22).toFixed(1) +
+        '" fill="' + col + '" opacity=".4"/>' +
+      '</g>';
+  }
+
+  /* وميض الخبطة عند وش الأضعف — بيظهر بس بعد ما يدوس «ابدأ القتال» */
+  function impactAt(x, kind, y) {
+    var col = kind === 'white' ? '#cfe0ff' : '#ffc9c9';
+    var cy = (typeof y === 'number') ? y : 51;
+    var g = '<g>';
+    for (var i = 0; i < 8; i++) {
+      var a = (Math.PI * 2 / 8) * i;
+      var x1 = x + Math.cos(a) * 3, y1 = cy + Math.sin(a) * 3;
+      var x2 = x + Math.cos(a) * 7.5, y2 = cy + Math.sin(a) * 7.5;
+      g += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) +
+        '" stroke="' + col + '" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>';
+    }
+    g += '<circle cx="' + x + '" cy="' + cy + '" r="4.6" fill="' + col + '" opacity=".85"/>';
+    g += '<circle cx="' + x + '" cy="' + cy + '" r="7.5" fill="none" stroke="' + col + '" stroke-width="1" opacity=".45"/>';
+    return g + '</g>';
+  }
+
+  /* الصورة الواقعية للشكل لو موجودة، وإلا الرسم المبدئي.
+     الصورة بتتحط كاملة (من الراس للقدمين) — مش بتتقص — وملزوقة في الأرض. */
+  var SHAPES = (window.__SHAPES__ && window.__SHAPES__.white && window.__SHAPES__.black)
+    ? window.__SHAPES__
+    : { white: [null, null, null, null, null], black: [null, null, null, null, null] };
+
+  /* نسبة ارتفاع البق من الصورة — بتتظبط لو الصورة الحقيقية محتاجة غير كده */
+  var MOUTH_FRAC = (window.__MOUTH_FRAC__ || 0.42);
+
+  function wolfFigure(level, kind) {
+    var list = SHAPES[kind] || [];
+    var e = list[Math.max(0, Math.min(4, level - 1))];
+    if (!e) return { markup: wolfBody(level, kind), nose: { x: 118, y: 51 } };
+    var src = (typeof e === 'string') ? e : e.s;
+    var w = (typeof e === 'object' && e.w) ? e.w : 3;
+    var h = (typeof e === 'object' && e.h) ? e.h : 4;
+    /* «meet» جوه ١١٨×١١٢ وملزوقة تحت: الصورة كلها باينة، مفيش قص */
+    var sc = Math.min(118 / w, 112 / h);
+    var dw = w * sc, dh = h * sc;
+    var dx = (118 - dw) / 2, dy = 112 - dh;
+    var ax = (typeof e === 'object' && typeof e.ax === 'number') ? e.ax : 1;
+    var ay = (typeof e === 'object' && typeof e.ay === 'number') ? e.ay : MOUTH_FRAC;
+    return {
+      markup: '<image href="' + esc(src) + '" x="0" y="0" width="118" height="112" ' +
+        'preserveAspectRatio="xMidYMax meet" />',
+      nose: { x: dx + dw * ax, y: dy + dh * ay }
+    };
+  }
+
+  function sceneSVG(lvs, fought) {
+    var beams = (lvs.whiteHealth >= 0.30 || lvs.blackHealth >= 0.30);
+    var figW = wolfFigure(lvs.whiteLevel, 'white'), figB = wolfFigure(lvs.blackLevel, 'black');
+    /* المسافة بين بق الاتنين في الإطار: الأبيض مرسوم عند ٢٩٠ بالعكس، والأسود عند ١٠ */
+    var mouthB = { x: 10 + figB.nose.x, y: figB.nose.y };
+    var mouthW = { x: 290 - figW.nose.x, y: figW.nose.y };
+    /* نقطة الالتقاء: نقطة واحدة ثابتة (منتصف الكادر) في كل المراحل الخمسة */
+    var meet = { x: MEET_X, y: MEET_Y };
+    var meetB = { x: meet.x - 10, y: meet.y };          /* محلي للأسود */
+    var meetW = { x: 290 - meet.x, y: meet.y };         /* محلي للأبيض */
+    var defs = '<defs>' +
+      '<radialGradient id="aurawhite"><stop offset="0" stop-color="#5b8dff" stop-opacity=".5"/><stop offset="1" stop-color="#5b8dff" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="aurablack"><stop offset="0" stop-color="#ff3b3b" stop-opacity=".45"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="beamwhite" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#eaf2ff" stop-opacity=".95"/><stop offset="1" stop-color="#5b8dff" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="beamblack" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe3e3" stop-opacity=".95"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></linearGradient>' +
+      '</defs>';
+    var ground = '<ellipse cx="150" cy="112" rx="142" ry="9" fill="#0a0d13"/>';
+    /* بعد القتال: شعاع الأقوى بيكمّل لحد بق الأضعف؛ قبل كده الاتنين بيقفوا عند نقطة الالتقاء */
+    var whiteWins = lvs.whiteLevel > lvs.blackLevel;
+    var blackWins = lvs.blackLevel > lvs.whiteLevel;
+    var toB = meetB, toW = meetW;
+    if (beams && fought && whiteWins) toW = { x: 290 - mouthB.x, y: mouthB.y };
+    if (beams && fought && blackWins) toB = { x: mouthW.x - 10, y: mouthW.y };
+    var black = '<g transform="translate(10,0)">' + figB.markup +
+      (beams ? beamPath(figB.nose, toB, lvs.blackLevel, 'black') : '') + '</g>';
+    var white = '<g transform="translate(290,0) scale(-1,1)">' + figW.markup +
+      (beams ? beamPath(figW.nose, toW, lvs.whiteLevel, 'white') : '') + '</g>';
+    /* الأضعف بيترسم فوق، عشان شعاعه القصير يفضل باين قدام شعاع الأقوى */
+    var order = (lvs.blackLevel > lvs.whiteLevel) ? [black, white] : [white, black];
+    var hit = '';
+    if (beams && !fought) {
+      hit = '<circle cx="' + meet.x.toFixed(1) + '" cy="' + meet.y.toFixed(1) + '" r="2.6" fill="#dfe7f5" opacity=".5"/>' +
+            '<circle cx="' + meet.x.toFixed(1) + '" cy="' + meet.y.toFixed(1) + '" r="5.5" fill="none" stroke="#c9d6ee" stroke-width=".8" opacity=".28"/>';
+    }
+    if (beams && fought) {
+      if (lvs.whiteLevel > lvs.blackLevel) hit = impactAt(mouthB.x + 1, 'white', mouthB.y);
+      else if (lvs.blackLevel > lvs.whiteLevel) hit = impactAt(mouthW.x - 1, 'black', mouthW.y);
+    }
+    return '<svg viewBox="0 0 300 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + defs + ground + order[0] + order[1] + hit + '</svg>';
+  }
+
+  /* ================= رسم الذئاب (شيت المراجعة) ================= */
 
   function wolfSVG(side, stage, wounds) {
     var isWhite = side === 'white';
@@ -659,108 +851,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     document.getElementById('app').innerHTML = html;
   }
 
-  /* ================= المقاطع ================= */
-
-  /* سطر المقطع: null (مفيش) أو {file, verified} — والنسخة القديمة (نص بس) بتتحسب مبدئية */
-  function clipEntry(m, stage, outcome) {
-    var row = m && m.stages ? m.stages[String(stage)] : null;
-    if (!row) return null;
-    var e = row[outcome];
-    if (!e) return null;
-    if (typeof e === 'string') return { file: e, verified: false };
-    if (e.file) return { file: e.file, verified: e.verified === true };
-    return null;
-  }
-
-  function clipList(m) {
-    var out = [];
-    if (!m || !m.stages) return out;
-    Object.keys(m.stages).forEach(function (stage) {
-      ['white', 'black'].forEach(function (outcome) {
-        var e = clipEntry(m, stage, outcome);
-        if (!e) return;
-        out.push({ stage: stage, outcome: outcome, url: absUrl(e.file), verified: e.verified });
-      });
-    });
-    return out;
-  }
-
-  function absUrl(file) {
-    try { return new URL(file, location.href).href; } catch (e) { return file; }
-  }
-
-  async function syncClips(manual) {
-    if (!window.caches || !window.fetch) return;
-    state.clipsStatus.syncing = true;
-    if (manual) toast('بنجيب المقاطع...');
-    var m = null;
-    try {
-      var res = await fetch('manifest.json?t=' + Date.now(), { cache: 'no-store' });
-      if (res.ok) m = await res.json();
-    } catch (e) {}
-    if (!m) {
-      state.clipsStatus.syncing = false;
-      save();
-      if (manual) toast('مفيش نت دلوقتي — هنستخدم اللي متخزن');
-      render();
-      return;
-    }
-    var incoming = clipList(m).length;
-    var stored = state.manifest ? clipList(state.manifest).length : 0;
-    if (incoming < stored) {
-      /* المانيفست اللي وصل أقل من اللي متخزن: سايبه زي ما هو عشان ما نضيعش المقاطع */
-      state.clipsStatus.syncing = false;
-      save();
-      if (manual) toast('المانيفست اللي وصل أقدم من المتخزن — سيبت اللي عندك');
-      render();
-      return;
-    }
-    state.manifest = m;
-    var list = clipList(m);
-    var cache = await caches.open(CLIP_CACHE);
-    var keep = {};
-    var have = 0;
-    for (var i = 0; i < list.length; i++) {
-      var it = list[i];
-      keep[it.url] = 1;
-      var hit = await cache.match(it.url);
-      if (hit) { have++; continue; }
-      try {
-        var r = await fetch(it.url);
-        if (r.ok) { await cache.put(it.url, r.clone()); have++; }
-      } catch (e) {}
-      state.clipsStatus = { have: have, total: list.length, syncing: true, lastSync: state.clipsStatus.lastSync };
-      if (ui.tab === 'settings') render();
-    }
-    try {
-      var keys = await cache.keys();
-      for (var k = 0; k < keys.length; k++) {
-        if (!keep[keys[k].url]) await cache.delete(keys[k].url);
-      }
-    } catch (e) {}
-    state.clipsStatus = { have: have, total: list.length, syncing: false, lastSync: Date.now() };
-    save();
-    if (manual) toast(list.length ? 'المكتبة اتحدثت' : 'مفيش مقاطع في المكتبة لسه');
-    render();
-  }
-
-  async function clipFor(stage, outcome) {
-    var e = clipEntry(state.manifest, stage, outcome);
-    if (!e) return null;
-    var url = absUrl(e.file);
-    try {
-      if (window.caches) {
-        var c = await caches.open(CLIP_CACHE);
-        var hit = await c.match(url);
-        if (hit) {
-          var blob = await hit.blob();
-          if (blob && blob.size > 1000) return URL.createObjectURL(blob);
-        }
-      }
-    } catch (e) {}
-    return url; /* لو مش متخزن بنجرب الشبكة، ولو فشلت بنعرض صورة مؤقتة */
-  }
-
   /* ================= الشاشات ================= */
 
   function render() {
@@ -770,7 +860,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var html = '';
 
     html += '<div class="top"><div class="date">' + esc(fmtDate(t)) + '</div>' +
-      '<div class="lvl">المستوى <b>' + lv.level + '</b><span class="tiny dim">' +
+      '<div class="lvl">الشكل <b>' + lv.level + '</b><span class="tiny dim">' +
       Math.round(lv.health * 100) + '%</span></div></div>';
 
     if (ui.tab === 'battle') html += viewBattle(t, lv);
@@ -780,7 +870,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
     app.innerHTML = html;
     app.appendChild(navEl());
-    if (ui.overlay) renderOverlay();
   }
 
   function viewBattle(t, lv) {
@@ -788,24 +877,25 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var items = todayItems(t);
     var total = items.due.length + items.quota.length;
     var log = state.log[t] || {};
-    var whiteHP = Math.round(lv.health * 100);
+    var lvs = L.levels(state, t);
+    var fought = !!(state.fought && state.fought[t]);
     var out = '';
 
-    out += '<div class="arena"><div class="row">';
+    out += '<div class="arena">';
+    out += '<div class="scene">' + sceneSVG(lvs, fought) + '</div>';
+    out += '<div class="row">';
 
     out += '<div class="fighter white"><div class="name">الذئب الأبيض</div>' +
-      '<div class="stage">المرحلة ' + lv.level + ' من ١٠</div>' +
-      '<div class="wolfbox">' + wolfSVG('white', lv.level, r.outcome === 'black' && r.logged) + '</div>' +
-      '<div class="hpbar"><i style="width:' + whiteHP + '%"></i></div></div>';
+      '<div class="stage">الشكل ' + lvs.whiteLevel + ' من ٥</div>' +
+      '<div class="hpbar"><i style="width:' + Math.round(lvs.whiteHealth * 100) + '%"></i></div></div>';
 
     var sc = total ? (r.score > 0 ? '+' + r.score : String(r.score)) : '—';
-    out += '<div class="vs"><div class="word">ضد</div><div class="score">' + esc(sc) + '</div>' +
-      '<div class="tiny dim">فرق اليوم</div></div>';
+    out += '<div class="vs"><div class="word">ضد</div><div class="score">' + (fought ? esc(sc) : '؟') + '</div>' +
+      '<div class="tiny dim">' + (fought ? 'فرق اليوم' : 'لسه') + '</div></div>';
 
     out += '<div class="fighter black"><div class="name">الذئب الأسود</div>' +
-      '<div class="stage">المرحلة ' + lv.level + ' من ١٠</div>' +
-      '<div class="wolfbox">' + wolfSVG('black', lv.level, r.outcome === 'white' && r.logged) + '</div>' +
-      '<div class="hpbar"><i style="width:' + (100 - whiteHP) + '%"></i></div></div>';
+      '<div class="stage">الشكل ' + lvs.blackLevel + ' من ٥</div>' +
+      '<div class="hpbar"><i style="width:' + Math.round(lvs.blackHealth * 100) + '%"></i></div></div>';
 
     out += '</div>';
 
@@ -814,6 +904,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       out += '<div class="result none">لسه مفيش عادات. ضيف عاداتك الأول.</div>';
     } else if (!total) {
       out += '<div class="result none">النهارده مفيهوش حاجة مجدولة. عاداتك الأسبوعية بتتحسب على الأسبوع.</div>';
+    } else if (!fought) {
+      out += '<div class="result none">دوس «ابدأ القتال» تعرف مين كسب النهارده.</div>';
     } else if (r.outcome === 'white') {
       out += '<div class="result white">الأبيض كسب النهارده · ' + wb + '</div>';
     } else if (r.score < 0) {
@@ -821,13 +913,19 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     } else {
       out += '<div class="result black">تعادل ' + r.white + ' = ' + r.black + ' — والتعادل بيتحسب للأسود</div>';
     }
-    if (total && !r.logged) {
+    if (fought && total && !r.logged) {
       out += '<div class="tiny dim" style="text-align:center;margin-top:6px">لسه مسجلتش النهارده — العادات اللي ما اتعملتش بتروح للأسود.</div>';
     }
 
     out += '</div>';
 
-    out += '<button class="btn" data-act="fight"' + (total ? '' : ' disabled') + '>ابدأ معركة النهارده</button>';
+    if (total) {
+      out += fought
+        ? '<button class="btn ghost" data-act="fight" disabled>المعركة خلصت النهارده</button>'
+        : '<button class="btn" data-act="fight">ابدأ القتال</button>';
+    }
+    out += '<div class="tiny dim" style="text-align:center;margin:10px 4px 2px">' +
+      (fought ? 'الأقوى وصل شعاعه للتاني.' : 'كل شعاع بيطول على حسب مستوى صاحبه — لسه محدش خبط التاني.') + '</div>';
 
     out += '<div class="sec"><h2>عادات النهارده</h2>' +
       '<span class="link" data-act="tab" data-tab="habits">تعديل العادات</span></div>';
@@ -931,26 +1029,14 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return out;
   }
 
-  function coverageGrid() {
-    var out = '<div class="cov">';
-    for (var s = 10; s >= 1; s--) {
-      var w = clipEntry(state.manifest, s, 'white');
-      var b = clipEntry(state.manifest, s, 'black');
-      out += '<div class="covrow"><span class="tiny dim">مرحلة ' + s + '</span>' +
-        '<span class="chip ' + (w ? (w.verified ? 'ok' : 'tmp') : 'no') + '">أبيض ' + (w ? (w.verified ? '✓' : 'مبدئي') : '—') + '</span>' +
-        '<span class="chip ' + (b ? (b.verified ? 'ok' : 'tmp') : 'no') + '">أسود ' + (b ? (b.verified ? '✓' : 'مبدئي') : '—') + '</span></div>';
-    }
-    return out + '</div>';
-  }
-
   function viewSettings() {
-    var cs = state.clipsStatus || {};
     var out = '';
     out += '<div class="sec"><h2>المستوى بيتحسب إزاي</h2></div>';
     out += '<div class="card small dim">' +
       'لكل عادة وزن تحدده انت. كل عادة مجدولة النهارده وزنها بيروح لجهة واحدة بالظبط: الحسنة اللي بتعملها للأبيض، والحسنة اللي بتسيبها للأسود، والسيئة اللي بتعملها للأسود، والسيئة اللي بتسيبها للأبيض. مفيش عادة بتتساب من غير ما تتحسب.<br><br>' +
       'النتيجة = نقاط الأبيض − نقاط الأسود، والتعادل بيتحسب للأسود.<br><br>' +
-      'المستوى من ١ لـ ١٠ بيجي من نسبة نجاحك في كل الأيام اللي عدت من أول يوم، مش من يوم واحد. البداية محسوبة كأن فيه يومين بصحة ٣٠٪ عشان أول يوم نجاح ما يطيّرش المستوى لآخره. اليوم الحالي بيتحسب بعد ما يخلص (الساعة ' + state.dayStartHour + ':00).' +
+      'شكل الذئب من ١ لـ ٥ بيجي من نسبة نجاحك في كل الأيام اللي عدت من أول يوم، مش من يوم واحد، وكل ٢٠٪ من الصحة شكل. البداية محسوبة كأن فيه يومين بصحة ٣٠٪ عشان أول يوم نجاح ما يطيّرش المستوى لآخره. اليوم الحالي بيتحسب بعد ما يخلص (الساعة ' + state.dayStartHour + ':00).' +
+      '<br><br>شكل الذئب = ١ + (صحته ÷ ٢٠٪): ٠–٢٠٪ شكل ١، و٨٠–١٠٠٪ شكل ٥.' +
       '<br><br>كل عادة ليها تكرار: كل يوم، أيام محددة، أو عدد مرات في الأسبوع. اليوم اللي مش من ضمن جدول العادة مابيتحسبش عليها لا لصالحك ولا عليك، والعادة الأسبوعية بتتحسب على الأسبوع كله بعد ما يخلص.' +
       '</div>';
 
@@ -962,20 +1048,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     }
     out += '</select></div></div>';
 
-    out += '<div class="sec"><h2>مكتبة المقاطع</h2></div>';
-    out += '<div class="card small">';
-    out += '<div>المتخزن على الموبايل: <b>' + (cs.have || 0) + '</b> من <b>' + (cs.total || 0) + '</b> مقطع' +
-      (cs.syncing ? ' · بينزل...' : '') + '</div>';
-    var all = clipList(state.manifest);
-    var verified = all.filter(function (x) { return x.verified; }).length;
-    out += '<div style="margin-top:4px">متأكد منه: <b>' + verified + '</b> من <b>' + all.length + '</b> · ' +
-      'التغطية ' + all.length + ' من ٢٠ (١٠ مراحل × أبيض/أسود)</div>';
-    out += coverageGrid();
-    out += '<div class="dim" style="margin-top:6px">' +
-      ((cs.total || 0) === 0 ? 'المكتبة لسه فاضية — كل المراحل بتظهر بصورة مؤقتة.' : 'المقاطع اللي مش موجودة أو لسه ما اتأكدتش بتظهر مؤقتة، واللعبة بتكمل عادي.') +
-      '</div>';
-    out += '<button class="btn ghost" data-act="synclips" style="margin-top:10px">تحديث المكتبة</button>';
-    out += '</div>';
 
     out += '<div class="sec"><h2>التحديث</h2></div>';
     out += '<div class="card small">';
@@ -1025,87 +1097,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return nav;
   }
 
-  /* ================= شاشة المعركة ================= */
-
-  function renderOverlay() {
-    var ov = document.getElementById('overlay');
-    var o = ui.overlay;
-    var t = today();
-    var r = o.result;
-    var stage = o.stage;
-    var outcome = o.outcome;
-    var whiteWon = outcome === 'white';
-    var html = '';
-
-    html += '<div class="ovtop"><div class="small">المرحلة ' + stage + ' من ١٠ · ' +
-      (whiteWon ? 'الأبيض كسب' : 'الأسود كسب') + '</div>' +
-      '<button class="x" data-act="closeov">✕</button></div>';
-
-    html += '<div class="ovbody">';
-    if (ui.clipState === 'playing' && ui.clipUrl) {
-      html += '<video id="battle-video" src="' + esc(ui.clipUrl) + '" playsinline controls autoplay muted></video>';
-      html += '<button class="btn ghost" data-act="sound" style="max-width:200px">🔊 صوت</button>';
-      if (!ui.clipVerified) {
-        html += '<div class="tiny" style="color:#f2c14e;text-align:center">مقطع مبدئي — لسه ما اتأكدش من شكله النهائي</div>';
-      }
-    } else if (ui.clipState === 'loading') {
-      html += '<div class="still"><div class="pair">' + wolfSVG('white', stage) + wolfSVG('black', stage) + '</div>' +
-        '<div class="tmp">بنجهز المقطع...</div></div>';
-    } else {
-      html += '<div class="still">' +
-        '<div class="tmp">مؤقت — المقطع لسه مش موجود</div>' +
-        '<div class="pair">' + wolfSVG('white', stage, !whiteWon) + wolfSVG('black', stage, whiteWon) + '</div>' +
-        '<div class="small dim" style="padding:0 14px;text-align:center">المرحلة ' + stage + ' · ' +
-        (whiteWon ? 'الذئب الأبيض هو اللي كسب' : 'الذئب الأسود هو اللي كسب') + '</div>' +
-        '</div>';
-    }
-    var diff = Math.abs(r.score);
-    html += '<div class="ovcap">' + (whiteWon ? 'الذئب الأبيض كسب النهارده' : 'الذئب الأسود كسب النهارده') +
-      '<small>' + (r.score === 0 ? 'تعادل، والتعادل للأسود' : 'فرق ' + diff + ' في الأوزان') +
-      ' · أبيض ' + r.goodDone + ' / أسود ' + r.badDone + '</small></div>';
-    html += '</div>';
-
-    ov.innerHTML = html;
-    ov.classList.remove('hidden');
-    ov.setAttribute('aria-hidden', 'false');
-
-    var v = document.getElementById('battle-video');
-    if (v) {
-      v.addEventListener('error', function () {
-        ui.clipState = 'placeholder';
-        renderOverlay();
-      });
-    }
-  }
-
-  async function openBattle() {
-    var t = today();
-    var r = L.dayResult(state, t);
-    var lv = L.level(state, t);
-    ui.overlay = { stage: lv.level, outcome: r.outcome, result: r };
-    ui.clipState = 'loading';
-    ui.clipUrl = null;
-    renderOverlay();
-    var url = null;
-    try { url = await clipFor(lv.level, r.outcome); } catch (e) {}
-    var entry = clipEntry(state.manifest, lv.level, r.outcome);
-    ui.clipUrl = url;
-    ui.clipVerified = !!(entry && entry.verified);
-    ui.clipState = url ? 'playing' : 'placeholder';
-    renderOverlay();
-  }
-
-  function closeOverlay() {
-    ui.overlay = null;
-    ui.clipState = 'idle';
-    if (ui.clipUrl) { try { URL.revokeObjectURL(ui.clipUrl); } catch (e) {} }
-    ui.clipUrl = null;
-    var ov = document.getElementById('overlay');
-    ov.classList.add('hidden');
-    ov.setAttribute('aria-hidden', 'true');
-    ov.innerHTML = '';
-  }
-
   /* ================= الأحداث ================= */
 
   document.addEventListener('click', function (e) {
@@ -1130,11 +1121,13 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       render();
       return;
     }
-    if (act === 'fight') { openBattle(); return; }
-    if (act === 'closeov') { closeOverlay(); return; }
-    if (act === 'sound') {
-      var v = document.getElementById('battle-video');
-      if (v) { v.muted = false; v.play().catch(function () {}); }
+    if (act === 'fight') {
+      var td = today();
+      if (!state.fought) state.fought = {};
+      state.fought[td] = true;
+      save();
+      render();
+      toast('المعركة خلصت');
       return;
     }
     if (act === 'newhabit') {
@@ -1236,7 +1229,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       toast('اتحفظت');
       return;
     }
-    if (act === 'synclips') { syncClips(true); return; }
     if (act === 'appupdate') {
       try { window.WolvesShell.checkAppUpdate(); } catch (e) {}
       return;
@@ -1276,7 +1268,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return;
   }
   render();
-  setTimeout(function () { syncClips(false); }, 900);
 })();
 
 </script>
