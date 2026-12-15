@@ -283,8 +283,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <body>
 <div id="app"></div>
 <div id="toast" class="toast hidden"></div>
-<script>window.__WEB_VERSION__ = 5;</script>
-<script>window.__SHAPES__ = {"white":[{"s":"shapes/white-1.png","w":800,"h":216,"ax":0.998,"ay":0.8141,"ex":0.891,"ey":0.649},{"s":"shapes/white-2.png","w":800,"h":677,"ax":0.99,"ay":0.63,"ex":0.971,"ey":0.504},{"s":"shapes/white-3.png","w":800,"h":522,"ax":0.9941,"ay":0.5468,"ex":0.889,"ey":0.422},{"s":"shapes/white-4.png","w":760,"h":800,"ax":0.999,"ay":0.2259,"ex":0.891,"ey":0.169},{"s":"shapes/white-5.png","w":709,"h":800,"ax":0.999,"ay":0.2126,"ex":0.881,"ey":0.163}],"black":[{"s":"shapes/black-1.png","w":800,"h":216,"ax":0.998,"ay":0.8141,"ex":0.891,"ey":0.649},{"s":"shapes/black-2.png","w":800,"h":677,"ax":0.99,"ay":0.63,"ex":0.971,"ey":0.504},{"s":"shapes/black-3.png","w":800,"h":522,"ax":0.9941,"ay":0.5468,"ex":0.889,"ey":0.422},{"s":"shapes/black-4.png","w":760,"h":800,"ax":0.999,"ay":0.2259,"ex":0.891,"ey":0.169},{"s":"shapes/black-5.png","w":709,"h":800,"ax":0.999,"ay":0.2126,"ex":0.881,"ey":0.163}]};</script>
+<script>window.__WEB_VERSION__ = 6;</script>
+<script>window.__SHAPES__ = {"white":[{"s":"shapes/white-1.png","w":800,"h":215,"ax":0.925,"ay":0.825,"ex":0.901,"ey":0.6343},{"s":"shapes/white-2.png","w":800,"h":674,"ax":0.894,"ay":0.6347,"ex":0.9214,"ey":0.5235},{"s":"shapes/white-3.png","w":800,"h":520,"ax":0.895,"ay":0.57,"ex":0.8976,"ey":0.4201},{"s":"shapes/white-4.png","w":759,"h":800,"ax":0.9,"ay":0.245,"ex":0.892,"ey":0.1545},{"s":"shapes/white-5.png","w":709,"h":800,"ax":0.91,"ay":0.248,"ex":0.8851,"ey":0.155}],"black":[{"s":"shapes/black-1.png","w":800,"h":215,"ax":0.9349,"ay":0.8609,"ex":0.9009,"ey":0.6339},{"s":"shapes/black-2.png","w":800,"h":674,"ax":0.9003,"ay":0.6461,"ex":0.9206,"ey":0.5215},{"s":"shapes/black-3.png","w":800,"h":520,"ax":0.9021,"ay":0.5754,"ex":0.896,"ey":0.4197},{"s":"shapes/black-4.png","w":759,"h":800,"ax":0.9119,"ay":0.2467,"ex":0.8897,"ey":0.1542},{"s":"shapes/black-5.png","w":709,"h":800,"ax":0.913,"ay":0.2454,"ex":0.8835,"ey":0.1558}]};</script>
 <script>
 /* لعبة الذئبين — منطق اللعبة (نقي، بدون واجهة) */
 (function (root) {
@@ -926,12 +926,12 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return r % 1 === 0 ? String(Math.round(r)) : String(r);
   }
 
-  /* تقريب متسق: أبيض + أسود = الإجمالي بعد التقريب، والفرق بيطلع من نفس الأرقام */
+  /* الأرقام المعروضة هي نفسها اللي بتحدد الكاسب: تقريب لرقم واحد بعد العلامة،
+     والفرق بيتحسب من الرقمين المعروضين — فالسطر ما ينفعش يقول كاسب غير اللي الأرقام بتقوله */
   function dayNums(r) {
-    var w = Math.round(r.white);
-    var tot = Math.round(r.white + r.black);
-    var b = tot - w;
-    return { w: w, b: b, sc: w - b };
+    var w = Math.round(r.white * 10) / 10;
+    var b = Math.round(r.black * 10) / 10;
+    return { w: w, b: b, sc: Math.round((w - b) * 10) / 10 };
   }
 
   function partHint(parts, weight) {
@@ -1326,7 +1326,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       '<div class="hpbar"><i style="width:' + wp + '%"></i></div></div>';
 
     var dn = dayNums(r);
-    var sc = total ? (dn.sc > 0 ? '+' + dn.sc : String(dn.sc)) : '—';
+    var sc = total ? (dn.sc > 0 ? '+' + fmtNum(dn.sc) : fmtNum(dn.sc)) : '—';
     out += '<div class="vs"><div class="word">ضد</div><div class="score">' + (fought ? esc(sc) : '؟') + '</div>' +
       '<div class="tiny dim">' + (fought ? 'فرق اليوم' : 'لسه') + '</div></div>';
 
@@ -1337,19 +1337,19 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
     out += '</div>';
 
-    var wb = 'أبيض ' + dn.w + ' / أسود ' + dn.b;
+    var wb = 'أبيض ' + fmtNum(dn.w) + ' / أسود ' + fmtNum(dn.b);
     if (!state.habits.length) {
       out += '<div class="result none">لسه مفيش عادات. ضيف عاداتك الأول.</div>';
     } else if (!total) {
       out += '<div class="result none">النهارده مفيهوش حاجة مجدولة. عاداتك الأسبوعية بتتحسب على الأسبوع.</div>';
     } else if (!fought) {
       out += '<div class="result none">دوس «ابدأ القتال» تعرف مين كسب النهارده.</div>';
-    } else if (r.outcome === 'white') {
+    } else if (dn.sc > 0) {
       out += '<div class="result white">الأبيض كسب النهارده · ' + wb + '</div>';
-    } else if (r.score < 0) {
+    } else if (dn.sc < 0) {
       out += '<div class="result black">الأسود كسب النهارده · ' + wb + '</div>';
     } else {
-      out += '<div class="result black">تعادل ' + dn.w + ' = ' + dn.b + ' — والتعادل بيتحسب للأسود</div>';
+      out += '<div class="result black">تعادل ' + fmtNum(dn.w) + ' = ' + fmtNum(dn.b) + ' — والتعادل بيتحسب للأسود</div>';
     }
     if (fought && total && !r.logged) {
       out += '<div class="tiny dim" style="text-align:center;margin-top:6px">لسه مسجلتش النهارده — العادات اللي ما اتعملتش بتروح للأسود.</div>';
@@ -1538,11 +1538,11 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       var label = r.outcome === 'white' ? 'أبيض' : 'أسود';
       var cls = r.outcome;
       var hn = dayNums(r);
-      var sc = hn.sc > 0 ? '+' + hn.sc : String(hn.sc);
+      var sc = hn.sc > 0 ? '+' + fmtNum(hn.sc) : fmtNum(hn.sc);
       out += '<div class="dayrow"><div class="d">' + esc(fmtDate(r.day)) +
         '<small>' + (r.day === t ? 'النهارده' : r.logged ? 'متسجل' : 'من غير تسجيل') +
         ' · مجدول ' + r.scheduled + (r.quotaDone ? ' + أسبوعي' : '') +
-        ' · أبيض ' + hn.w + ' / أسود ' + hn.b + '</small></div>' +
+        ' · أبيض ' + fmtNum(hn.w) + ' / أسود ' + fmtNum(hn.b) + '</small></div>' +
         '<span class="badge ' + cls + '">' + label + ' ' + esc(sc) + '</span></div>';
     });
     return out;
@@ -1575,6 +1575,14 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       out += '<option value="' + rh + '"' + (rh === (state.reminderHour | 0) ? ' selected' : '') + '>' + (rh < 10 ? '0' : '') + rh + ':00</option>';
     }
     out += '</select></div><div class="tiny dim" style="margin-top:8px">بينبّهك في الوقت ده بس لو فيه عادة لسه ما اتسجلتش، ولو اليوم قفل قبله مفيش تنبيه.</div></div>';
+
+    if (state.fought && state.fought[today()]) {
+      out += '<div class="sec"><h2>المعركة</h2></div>';
+      out += '<div class="card small">' +
+        '<div class="dim">قتال النهارده خلص. لو عايز تجربه تاني بعلامات جديدة رجّعه من الأول — تسجيلاتك وعاداتك وتاريخك مش هيتغيروا.</div>' +
+        '<button class="btn ghost" data-act="refight" style="margin-top:10px">إعادة قتال النهارده</button>' +
+        '</div>';
+    }
 
     out += '<div class="sec"><h2>نسخة احتياطية</h2></div>';
     out += '<div class="card small">' +
@@ -1679,6 +1687,17 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       save();
       render();
       toast('المعركة خلصت');
+      return;
+    }
+    if (act === 'refight') {
+      var rt = today();
+      if (!(state.fought && state.fought[rt])) return;
+      if (!confirm('نرجّع قتال النهارده من الأول؟ التسجيلات والعادات والتاريخ هيفضلوا زي ما هم.')) return;
+      delete state.fought[rt];
+      if (state.frozen && state.frozen[rt]) delete state.frozen[rt];
+      save();
+      render();
+      toast('قتال النهارده رجع من الأول');
       return;
     }
     if (act === 'habitlog') {
