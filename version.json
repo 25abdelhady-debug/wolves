@@ -1,6 +1,6 @@
 {
-  "web": 7,
-  "apk": 5,
+  "web": 8,
+  "apk": 6,
   "notes": "web = رقم نسخة اللعبة (بتتحدث لوحدها). apk = رقم نسخة القشرة.",
-  "sha256": "aa18be04fe9a7bc03a1ecba4cef85c17bfa2415dbeb52831b020a2302e69c88a"
+  "sha256": "eb27fab063face39d5d58257773e2855c05204512ccaab832e626b202fe7c45c"
 }
