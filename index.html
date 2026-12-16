@@ -354,27 +354,37 @@ input[type=range]{width:100%;accent-color:var(--gold)}
    كل نداء بيرجع نتيجة ثابتة الشكل وعمره ما بيرمي استثناء، عشان الشاشة تعرف
    تعرض رسالة واضحة في أي حالة (نت مقطوع، السيرفر واقع، رد غريب):
      { ok:true, rows:[...] }                     للقراءة
-     { ok:true, row:{...} }                      للنشر
-     { ok:false, err:'offline'|'timeout'|'server'|'http'|'bad'|'name'|'nickname'|'weight',
+     { ok:true, row:{...} }                      للنشر/التعديل
+     { ok:true, gone:true }                      للمسح
+     { ok:false, err:'offline'|'timeout'|'server'|'http'|'bad'|'name'|'nickname'|'weight'|'notmine'|'auth',
        status:number, msg:'نص للمستخدم' } */
 (function () {
   'use strict';
 
   var BASE = 'https://miwexhnxcniqyldutwsa.supabase.co';
   var TABLE = BASE + '/rest/v1/published_habits';
-  /* مفتاح عام (anon) للقراءة والكتابة على جدول العادات المنشورة بس —
-     الصلاحيات محكومة في السيرفر (RLS)، والقراءة والإضافة بس، مفيش تعديل ولا مسح. */
+  var AUTH = BASE + '/auth/v1';
+  /* مفتاح عام (anon) — بيتبعت مع كل طلب، والصلاحيات محكومة في السيرفر (RLS). */
   var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1pd2V4aG54Y25pcXlsZHV0d3NhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNzMzNjcsImV4cCI6MjExMjk0OTM2N30.ErGf2rWvtOdTe7NTLsn-dNmGNzKBDn2NVlSsztmWNnw';
   var TIMEOUT = 12000;   /* بعد ١٢ ثانية بنقول للسيرفر مش بيرد بدل ما نعلّق الشاشة */
   var LIMIT = 60;
+  var SKEY = 'wolves.auth.v1';   /* جلسة مجهولة: معرّف + توكن + توكن تجديد */
 
   var MSG = {
     offline: 'مفيش نت دلوقتي',
     timeout: 'السيرفر مش بيرد',
     server: 'السيرفر عنده مشكلة دلوقتي',
     http: 'السيرفر رفض الطلب',
-    bad: 'رد السيرفر مش مفهوم'
+    bad: 'رد السيرفر مش مفهوم',
+    auth: 'مش قادر أسجّل الجهاز على السيرفر دلوقتي',
+    notmine: 'العادة دي مش بتاعتك — تقدر تعدّل اللي نشرته انت بس',
+    noowner: 'التعديل والمسح مش متاحين على السيرفر دلوقتي'
   };
+
+  /* الجلسة المجهولة: كل جهاز بياخد معرّف من غير إيميل ولا باسورد.
+     المعرّف ده هو اللي بيحدد مين صاحب العادة المنشورة (owner_id). */
+  var sess = null;        /* { uid, tok, rt, exp } — exp بالثواني */
+  var authOff = false;    /* السيرفر مش مفعّل فيه التسجيل المجهول */
 
   function clip(v, n) {
     return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
@@ -395,17 +405,44 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return { ok: false, err: kind, status: status || 0, msg: MSG[kind] || MSG.bad };
   }
 
-  function req(method, url, body) {
+  /* ================= الجلسة ================= */
+
+  function loadSess() {
+    if (sess) return sess;
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { s = null; }
+    if (s && typeof s === 'object' && s.uid && s.tok) {
+      sess = { uid: String(s.uid), tok: String(s.tok), rt: String(s.rt || ''), exp: +s.exp || 0 };
+    }
+    return sess;
+  }
+
+  function saveSess() {
+    try {
+      if (sess) localStorage.setItem(SKEY, JSON.stringify(sess));
+      else localStorage.removeItem(SKEY);
+    } catch (e) {}
+  }
+
+  function expOf(data) {
+    var secs = +((data || {}).expires_in || 0);
+    return secs > 0 ? Math.floor(Date.now() / 1000) + secs : 0;
+  }
+
+  /* ================= الشبكة ================= */
+
+  /* طلب واحد. token = التوكن اللي بيتبعت في Authorization (الجلسة أو المفتاح العام). */
+  function http(method, url, body, token, prefer) {
     /* من غير نت معروف: نرجع على طول، من غير ما نستنى مهلة */
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve(fail('offline'));
 
     var opt = {
       method: method,
-      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, Accept: 'application/json' }
+      headers: { apikey: KEY, Authorization: 'Bearer ' + (token || KEY), Accept: 'application/json' }
     };
     if (body) {
       opt.headers['Content-Type'] = 'application/json';
-      opt.headers.Prefer = 'return=representation';
+      opt.headers.Prefer = prefer || 'return=representation';
       opt.body = JSON.stringify(body);
     }
 
@@ -424,7 +461,11 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       return r.text().then(function (txt) {
         var data = null;
         try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
-        if (!r.ok) return done(fail(r.status >= 500 ? 'server' : 'http', r.status));
+        if (!r.ok) {
+          var f = fail(r.status >= 500 ? 'server' : 'http', r.status);
+          f.data = data;   /* تفاصيل السيرفر (زي اسم القيد) للاختبار والتشخيص */
+          return done(f);
+        }
         if (txt && data === null) return done(fail('bad', r.status));
         return done({ ok: true, data: data });
       });
@@ -436,6 +477,59 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     });
   }
 
+  function req(method, url, body) {
+    var s = loadSess();
+    return http(method, url, body, s ? s.tok : KEY);
+  }
+
+  /* تسجيل مجهول: من غير إيميل ولا باسورد. بيرجع {ok:true, uid} أو {ok:false}. */
+  function signIn() {
+    return http('POST', AUTH + '/signup', {}, KEY).then(function (r) {
+      if (!r.ok) {
+        /* ٤٢٢ anonymous_provider_disabled = التسجيل المجهول مقفول في إعدادات السيرفر */
+        if (r.status === 400 || r.status === 403 || r.status === 422) authOff = true;
+        return { ok: false, err: 'auth', status: r.status };
+      }
+      var d = r.data || {}, u = d.user || {};
+      if (!u.id || !d.access_token) return { ok: false, err: 'auth', status: 0 };
+      sess = { uid: String(u.id), tok: String(d.access_token), rt: String(d.refresh_token || ''), exp: expOf(d) };
+      saveSess();
+      return { ok: true, uid: sess.uid };
+    });
+  }
+
+  /* تجديد التوكن. لو رفضه السيرفر (٤٠٠/٤٠١) الجلسة بتبقى ميتة وبنشيلها.
+     لو المشكلة نت، بنسيب الجلسة زي ما هي عشان الملكية ما تضيعش. */
+  function refresh() {
+    var s = loadSess();
+    if (!s || !s.rt) return Promise.resolve({ ok: false, err: 'auth' });
+    return http('POST', AUTH + '/token?grant_type=refresh_token', { refresh_token: s.rt }, KEY).then(function (r) {
+      if (!r.ok) {
+        if (r.status === 400 || r.status === 401) { sess = null; saveSess(); }
+        return { ok: false, err: 'auth', status: r.status };
+      }
+      var d = r.data || {}, u = d.user || {};
+      sess = {
+        uid: String(u.id || s.uid),
+        tok: String(d.access_token || ''),
+        rt: String(d.refresh_token || s.rt || ''),
+        exp: expOf(d)
+      };
+      saveSess();
+      return { ok: true, uid: sess.uid };
+    });
+  }
+
+  /* بيضمن إن فيه جلسة صالحة قبل أي كتابة. */
+  function ensure() {
+    var s = loadSess();
+    if (!s) return signIn();
+    if (!s.exp || s.exp - 60 > Math.floor(Date.now() / 1000)) return Promise.resolve({ ok: true, uid: s.uid });
+    return refresh().then(function (r) { return r.ok ? r : signIn(); });
+  }
+
+  /* ================= الجدول ================= */
+
   function norm(row) {
     row = row || {};
     return {
@@ -443,28 +537,97 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       name: clip(row.name, 60),
       weight: Math.max(1, Math.min(10, Math.round(+row.weight || 1))),
       nickname: clip(row.author_nickname, 24),
-      at: String(row.created_at || '')
+      at: String(row.created_at || ''),
+      owner: String(row.owner_id || '')   /* معرّف صاحب العادة — فاضي للعادات القديمة */
     };
   }
 
+  var COLS = 'id,name,weight,author_nickname,created_at,owner_id';
+  var COLS_OLD = 'id,name,weight,author_nickname,created_at';
+  /* السيرفر عنده عمود owner_id؟ لو لسه ما اتعملش (الجدول قديم) بنكمل من غيره
+     بدل ما شاشة المجتمع تقف. أول رد بيقولنا، وبعد كده بنستخدم الصح. */
+  var ownerFailAt = 0;   /* آخر مرة السيرفر قال إن العمود مش موجود (٠ = بنجرّب) */
+  var OWNER_RETRY = 60000;   /* بعد دقيقة بنجرّب تاني، عشان لما العمود يتضاف التطبيق يلقطه لوحده */
+  function ownerCol() { return !ownerFailAt || (Date.now() - ownerFailAt) > OWNER_RETRY; }
+
+  /* السيرفر بيقول إن العمود مش موجود؟ (Postgres 42703 / PostgREST PGRST204) */
+  function missingOwner(r) {
+    if (!r || r.status !== 400 || !r.data) return false;
+    var txt = '';
+    try { txt = JSON.stringify(r.data); } catch (e) { txt = ''; }
+    return txt.indexOf('owner_id') >= 0;
+  }
+
   function list() {
-    var url = TABLE + '?select=id,name,weight,author_nickname,created_at' +
-      '&order=created_at.desc&limit=' + LIMIT;
+    var url = TABLE + '?select=' + (ownerCol() ? COLS : COLS_OLD) + '&order=created_at.desc&limit=' + LIMIT;
     return req('GET', url).then(function (r) {
-      if (!r.ok) return r;
+      if (!r.ok) {
+        if (ownerCol() && missingOwner(r)) { ownerFailAt = Date.now(); return list(); }
+        return r;
+      }
       var rows = [], i;
       if (r.data && r.data.length) for (i = 0; i < r.data.length; i++) rows.push(norm(r.data[i]));
       return { ok: true, rows: rows };
     });
   }
 
+  /* نشر صف. لو العمود owner_id لسه ما اتعملش، بنعيد مرة واحدة من غيره. */
+  function post(body) {
+    return req('POST', TABLE, body).then(function (r) {
+      if (!r.ok) {
+        if (body.owner_id && missingOwner(r)) {
+          ownerFailAt = Date.now();
+          var b2 = { name: body.name, weight: body.weight, author_nickname: body.author_nickname };
+          return post(b2);
+        }
+        return r;
+      }
+      var row = (r.data && r.data.length) ? r.data[0] : body;
+      return { ok: true, row: norm(row) };
+    });
+  }
+
   function publish(h) {
     var c = check(h);
     if (!c.ok) return Promise.resolve(c);
-    return req('POST', TABLE, c.row).then(function (r) {
-      if (!r.ok) return r;
-      var row = (r.data && r.data.length) ? r.data[0] : c.row;
-      return { ok: true, row: norm(row) };
+    return ensure().then(function (a) {
+      var body = { name: c.row.name, weight: c.row.weight, author_nickname: c.row.author_nickname };
+      /* لو السيرفر لسه مش مفعّل فيه التسجيل المجهول، بننشر بالطريقة القديمة
+         (من غير صاحب) بدل ما النشر يقف خالص. */
+      if (a.ok && ownerCol()) body.owner_id = a.uid;
+      return post(body);
+    });
+  }
+
+  function edit(id, h) {
+    var c = check(h);
+    if (!c.ok) return Promise.resolve(c);
+    if (!id) return Promise.resolve(fail('bad'));
+    if (!ownerCol()) return Promise.resolve(fail('noowner'));
+    return ensure().then(function (a) {
+      if (!a.ok) return fail('auth');
+      var url = TABLE + '?id=eq.' + encodeURIComponent(id);
+      return req('PATCH', url, c.row).then(function (r) {
+        if (!r.ok) return r;
+        var rows = (r.data && r.data.length) ? r.data : null;
+        if (!rows) return fail('notmine');   /* الصلاحية منعت التعديل: مفيش صف رجع */
+        return { ok: true, row: norm(rows[0]) };
+      });
+    });
+  }
+
+  function remove(id) {
+    if (!id) return Promise.resolve(fail('bad'));
+    if (!ownerCol()) return Promise.resolve(fail('noowner'));
+    return ensure().then(function (a) {
+      if (!a.ok) return fail('auth');
+      var url = TABLE + '?id=eq.' + encodeURIComponent(id);
+      return req('DELETE', url, null).then(function (r) {
+        if (!r.ok) return r;
+        var rows = (r.data && r.data.length) ? r.data : null;
+        if (!rows) return fail('notmine');   /* مفيش صف اتمسح: العادة مش بتاعتك */
+        return { ok: true, gone: true, row: norm(rows[0]) };
+      });
     });
   }
 
@@ -490,11 +653,21 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return 'من فترة';
   }
 
-  window.NabNet = { list: list, publish: publish, check: check, age: age, ar: ar, LIMIT: LIMIT };
+  function uid() { var s = loadSess(); return s ? s.uid : ''; }
+
+  window.NabNet = {
+    list: list, publish: publish, edit: edit, remove: remove, check: check,
+    age: age, ar: ar, LIMIT: LIMIT,
+    uid: uid,
+    hasOwnerCol: ownerCol,
+    authOff: function () { return authOff; },
+    /* للاختبار بس: نبدأ من غير جلسة محفوظة */
+    _reset: function () { sess = null; authOff = false; saveSess(); }
+  };
 })();
 
 </script>
-<script>window.__WEB_VERSION__ = 17;</script>
+<script>window.__WEB_VERSION__ = 18;</script>
 <script>window.__SHAPES__ = {"white":[{"s":"shapes/white-1.png","w":800,"h":323,"ax":0.92,"ay":0.3591,"ex":0.8965,"ey":0.1535,"ang":-43,"px":0.8859,"py":0.131,"hr":0.0887},{"s":"shapes/white-2.png","w":800,"h":433,"ax":0.9225,"ay":0.5242,"ex":0.9022,"ey":0.3375,"ang":23,"px":0.8931,"py":0.3235,"hr":0.1075},{"s":"shapes/white-3.png","w":800,"h":552,"ax":0.9062,"ay":0.3188,"ex":0.896,"ey":0.2011,"ang":-7,"px":0.8914,"py":0.2181,"hr":0.1019},{"s":"shapes/white-4.png","w":751,"h":800,"ax":0.9055,"ay":0.2519,"ex":0.8861,"ey":0.1581,"ang":-17,"px":0.8774,"py":0.1859,"hr":0.1442},{"s":"shapes/white-5.png","w":649,"h":800,"ax":0.9399,"ay":0.2369,"ex":0.8712,"ey":0.1482,"ang":-16,"px":0.8403,"py":0.1783,"hr":0.1956}],"black":[{"s":"shapes/black-1.png","w":800,"h":323,"ax":0.92,"ay":0.3483,"ex":0.8965,"ey":0.1535,"ang":-40,"px":0.8859,"py":0.1358,"hr":0.0862},{"s":"shapes/black-2.png","w":800,"h":433,"ax":0.9225,"ay":0.5219,"ex":0.9022,"ey":0.3375,"ang":25,"px":0.8931,"py":0.3245,"hr":0.1068},{"s":"shapes/black-3.png","w":800,"h":552,"ax":0.9062,"ay":0.3134,"ex":0.896,"ey":0.2011,"ang":-13,"px":0.8914,"py":0.2206,"hr":0.0997},{"s":"shapes/black-4.png","w":751,"h":800,"ax":0.9055,"ay":0.2681,"ex":0.8861,"ey":0.1581,"ang":-17,"px":0.8774,"py":0.1786,"hr":0.1541},{"s":"shapes/black-5.png","w":649,"h":800,"ax":0.9399,"ay":0.2375,"ex":0.8712,"ey":0.1482,"ang":-15,"px":0.8403,"py":0.178,"hr":0.1958}],"white_ww":{"s":"shapes/white-ww.png","w":483,"h":800,"ax":0.8551,"ay":0.1762,"ex":0.8242,"ey":0.1083,"ang":-19,"px":0.8103,"py":0.1477,"hr":0.2022},"black_ww":{"s":"shapes/black-ww.png","w":483,"h":800,"ax":0.8551,"ay":0.1737,"ex":0.8242,"ey":0.1083,"ang":-18,"px":0.8103,"py":0.1489,"hr":0.2004}};</script>
 <script>
 /* ناب — منطق اللعبة (نقي، بدون واجهة) */
@@ -1234,7 +1407,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
   var ui = { tab: 'battle', form: null, habitLog: null, saveError: false, brokenData: false, hourWarn: false, updateApk: 0,
             openParts: {},   /* العادات اللي سطر الأجزاء بتاعها مفتوح */
-            comm: { mode: null, habitId: null, errList: null, errPublish: null, note: null, share: null, loading: false } };
+            comm: { mode: null, habitId: null, editId: null, errList: null, errPublish: null, note: null, share: null, loading: false } };
   var state = load();
   try { L.freezePast(state, today()); } catch (e) {}
 
@@ -2278,14 +2451,23 @@ input[type=range]{width:100%;accent-color:var(--gold)}
         '<small class="tiny dim">' + sub + '</small></span>' +
         (arch ? '<span class="badge arch">مؤرشفة</span>' : '') +
         '<span class="w">' + (h.type === 'bad' ? '−' : '+') + h.weight + '</span>' +
-        (arch
-          ? '<button class="check" data-act="unarchive" data-id="' + esc(h.id) + '" style="font-size:13px;color:var(--ok);width:auto;padding:0 10px">رجّعها</button>'
-          : '<button class="check" data-act="edithabit" data-id="' + esc(h.id) + '" style="font-size:14px;color:#94a0b8">✎</button>' +
-            '<button class="check" data-act="delhabit" data-id="' + esc(h.id) + '" style="font-size:14px;color:#ff8a8a">✕</button>') +
+        habitRowActions(h, arch) +
         '</div>';
       });
     });
     return out;
+  }
+
+  /* أزرار صف العادة في «عاداتي»: المؤرشفة ليها «رجّعها» و«حذف نهائي»،
+     والشغالة ليها تعديل (✎) وأرشفة (✕). */
+  function habitRowActions(h, arch) {
+    var id = esc(h.id);
+    if (arch) {
+      return '<button class="check" data-act="unarchive" data-id="' + id + '" style="font-size:13px;color:var(--ok);width:auto;padding:0 10px">رجّعها</button>' +
+        '<button class="check" data-act="purgehabit" data-id="' + id + '" style="font-size:13px;color:#ff8a8a;width:auto;padding:0 10px">حذف نهائي</button>';
+    }
+    return '<button class="check" data-act="edithabit" data-id="' + id + '" style="font-size:14px;color:#94a0b8">✎</button>' +
+      '<button class="check" data-act="delhabit" data-id="' + id + '" style="font-size:14px;color:#ff8a8a">✕</button>';
   }
 
   /* سجل عادة واحدة: تاريخ كل يوم، اتعملت ولا لأ، وكام جزء لو متقسمة */
@@ -2542,14 +2724,15 @@ input[type=range]{width:100%;accent-color:var(--gold)}
      عشان أي عطل في الشبكة ما يقربش من العادات ولا من السجل. */
 
   var CKEY = 'wolves.community.v1';
-  var comm = cLoad();
+  var UNEXPECTED = 'حصلت مشكلة غير متوقعة';   /* نص واحد بدل ما يتكرر في كل مكان */
+  var comm = commLoad();
   var commBusyList = false;      /* طلب القايمة شغال */
-  var commBusyPublish = false;   /* نشر من كارت المعاينة شغال */
+  var commBusyWrite = false;   /* نشر من كارت المعاينة شغال */
   var commBusyQueue = false;     /* بعت الطابور شغال */
   var commStuckAfter = 3;        /* بعد ٣ رفض من السيرفر بنوقف الصف ونكمل اللي بعده */
   var commRunTried = null;       /* الصفوف اللي اتجربت في نفس دورة الإرسال (كل صف مرة) */
 
-  function cLoad() {
+  function commLoad() {
     var c = null;
     try { c = JSON.parse(localStorage.getItem(CKEY) || 'null'); } catch (e) { c = null; }
     if (!c || typeof c !== 'object') c = {};
@@ -2561,7 +2744,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     };
   }
 
-  function cSave() {
+  function commSave() {
     try { localStorage.setItem(CKEY, JSON.stringify(comm)); } catch (e) {}
   }
 
@@ -2577,9 +2760,20 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   function commAge(iso) { try { return window.NabNet.age(iso); } catch (e) { return ''; } }
   function commLimit() { try { return window.NabNet.LIMIT || 60; } catch (e) { return 60; } }
   function commAr(n) { try { return window.NabNet.ar(n); } catch (e) { return String(n); } }
-  function commNoNet() {
+  /* معرّف الجهاز على السيرفر (تسجيل مجهول). فاضي يعني لسه ما نشرناش حاجة من الجهاز ده. */
+  function commUid() { try { return window.NabNet.uid ? window.NabNet.uid() : ''; } catch (e) { return ''; } }
+  /* العادة دي منشورة من الجهاز ده؟ الوحيد اللي يقدر يعدّلها أو يشيلها. */
+  function commMine(row) { var u = commUid(); return !!(u && row && row.owner && row.owner === u); }
+  function commRowById(id) {
+    for (var i = 0; i < comm.rows.length; i++) if (comm.rows[i].id === id) return comm.rows[i];
+    return null;
+  }
+  /* لو ملف الشبكة مش موجود لأي سبب: بنكتب الرسالة في مكانها الصح (كارت النشر
+     أو تحت القايمة) بدل ما الشاشة تقع. */
+  function commNoNet(where) {
     if (window.NabNet) return false;
-    ui.comm.errPublish = 'حصلت مشكلة غير متوقعة';
+    if (where === 'list') ui.comm.errList = UNEXPECTED;
+    else ui.comm.errPublish = UNEXPECTED;
     commRepaint();
     return true;
   }
@@ -2605,7 +2799,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     if (!call) {
       commBusyList = false;
       ui.comm.loading = false;
-      ui.comm.errList = 'حصلت مشكلة غير متوقعة';
+      ui.comm.errList = UNEXPECTED;
       commRepaint();
       return;
     }
@@ -2617,18 +2811,18 @@ input[type=range]{width:100%;accent-color:var(--gold)}
           comm.rows = r.rows;
           comm.at = Date.now();
           ui.comm.errList = null;
-          cSave();
+          commSave();
         } else {
           ui.comm.errList = r.msg;
         }
       } catch (e) {
-        ui.comm.errList = 'حصلت مشكلة غير متوقعة';
+        ui.comm.errList = UNEXPECTED;
       }
       commRepaint();
     }).catch(function () {
       commBusyList = false;
       ui.comm.loading = false;
-      ui.comm.errList = 'حصلت مشكلة غير متوقعة';
+      ui.comm.errList = UNEXPECTED;
       commRepaint();
     });
   }
@@ -2657,33 +2851,33 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     rows.unshift(row);
     comm.rows = rows.slice(0, commLimit());
     comm.at = Date.now();
-    cSave();
+    commSave();
   }
 
   function commPublish() {
     var h = habitById(ui.comm.habitId);
-    if (!h || commBusyPublish || commBusyQueue) return;
+    if (!h || commBusyWrite || commBusyQueue) return;
     if (commNoNet()) return;
     var nickEl = document.getElementById('c-nick');
     var chk = window.NabNet.check({ name: h.name, weight: h.weight, nickname: nickEl ? nickEl.value : comm.nickname });
     if (!chk.ok) { ui.comm.errPublish = chk.msg; commRepaint(); return; }
 
     comm.nickname = chk.row.author_nickname;
-    cSave();
-    commBusyPublish = true;
+    commSave();
+    commBusyWrite = true;
     ui.comm.errPublish = null;
     commRepaint();
     var call;
     try {
       call = window.NabNet.publish({ name: chk.row.name, weight: chk.row.weight, nickname: chk.row.author_nickname });
     } catch (e) {
-      commBusyPublish = false;
-      ui.comm.errPublish = 'حصلت مشكلة غير متوقعة';
+      commBusyWrite = false;
+      ui.comm.errPublish = UNEXPECTED;
       commRepaint();
       return;
     }
     call.then(function (r) {
-        commBusyPublish = false;
+        commBusyWrite = false;
         try {
           if (r.ok) {
             commUnshift(r.row);
@@ -2698,7 +2892,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
             /* مفيش نت: بنحفظها في الطابور بدل ما نضيع شغل المستخدم */
             comm.pending.push({ id: uid(), name: chk.row.name, weight: chk.row.weight,
                                 nickname: chk.row.author_nickname, at: Date.now(), tries: 0, stuck: false });
-            cSave();
+            commSave();
             ui.comm.mode = 'sent';
             ui.comm.note = 'مفيش نت دلوقتي، فسبتها في الطابور وهتتبعت لوحدها أول ما النت يرجع.';
             ui.comm.share = null;
@@ -2708,13 +2902,110 @@ input[type=range]{width:100%;accent-color:var(--gold)}
           }
           ui.comm.errPublish = r.msg;
         } catch (e) {
-          ui.comm.errPublish = 'حصلت مشكلة غير متوقعة';
+          ui.comm.errPublish = UNEXPECTED;
         }
         commRepaint();
       })
       .catch(function () {
-        commBusyPublish = false;
-        ui.comm.errPublish = 'حصلت مشكلة غير متوقعة';
+        commBusyWrite = false;
+        ui.comm.errPublish = UNEXPECTED;
+        commRepaint();
+      });
+  }
+
+  /* تعديل عادة منشورة: صاحبها بس. السيرفر بيرفض أي تعديل من غيره (RLS). */
+  function commSaveEdit() {
+    var r = commRowById(ui.comm.editId);
+    if (!r || commBusyWrite) return;
+    if (commNoNet()) return;
+    var nEl = document.getElementById('ce-name');
+    var wEl = document.getElementById('ce-weight');
+    var kEl = document.getElementById('ce-nick');
+    var chk = window.NabNet.check({
+      name: nEl ? nEl.value : r.name,
+      weight: wEl ? wEl.value : r.weight,
+      nickname: kEl ? kEl.value : r.nickname
+    });
+    if (!chk.ok) { ui.comm.errPublish = chk.msg; commRepaint(); return; }
+
+    commBusyWrite = true;
+    ui.comm.errPublish = null;
+    commRepaint();
+    var call;
+    try {
+      call = window.NabNet.edit(r.id, { name: chk.row.name, weight: chk.row.weight, nickname: chk.row.author_nickname });
+    } catch (e) {
+      commBusyWrite = false;
+      ui.comm.errPublish = UNEXPECTED;
+      commRepaint();
+      return;
+    }
+    call.then(function (res) {
+        commBusyWrite = false;
+        try {
+          if (res.ok) {
+            comm.rows = comm.rows.map(function (x) { return x.id === r.id ? res.row : x; });
+            comm.at = Date.now();
+            commSave();
+            ui.comm.mode = null;
+            ui.comm.editId = null;
+            ui.comm.errPublish = null;
+            commRepaint();
+            toast('اتعدلت');
+            return;
+          }
+          ui.comm.errPublish = res.msg;
+        } catch (e) {
+          ui.comm.errPublish = UNEXPECTED;
+        }
+        commRepaint();
+      })
+      .catch(function () {
+        commBusyWrite = false;
+        ui.comm.errPublish = UNEXPECTED;
+        commRepaint();
+      });
+  }
+
+  /* مسح عادة منشورة: صاحبها بس. */
+  function commDelete(id) {
+    var r = commRowById(id);
+    if (!r || commBusyWrite) return;
+    if (!confirm('تشيل «' + r.name + '» من المجتمع؟ مش هينفع ترجعها.')) return;
+    if (commNoNet('list')) return;
+
+    commBusyWrite = true;
+    ui.comm.errList = null;
+    commRepaint();
+    var call;
+    try { call = window.NabNet.remove(id); }
+    catch (e) {
+      commBusyWrite = false;
+      ui.comm.errList = UNEXPECTED;
+      commRepaint();
+      return;
+    }
+    call.then(function (res) {
+        commBusyWrite = false;
+        try {
+          if (res.ok) {
+            comm.rows = comm.rows.filter(function (x) { return x.id !== id; });
+            comm.at = Date.now();
+            commSave();
+            if (ui.comm.editId === id) { ui.comm.mode = null; ui.comm.editId = null; }
+            commRepaint();
+            toast('اتشالت من المجتمع');
+            return;
+          }
+          ui.comm.errList = res.msg;
+        } catch (e) {
+          ui.comm.errList = UNEXPECTED;
+        }
+        commRepaint();
+      })
+      .catch(function () {
+        commBusyWrite = false;
+        ui.comm.errList = UNEXPECTED;
         commRepaint();
       });
   }
@@ -2735,7 +3026,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
      - السيرفر رفض صف ٣ مرات: بنعلّمه «اتوقف» وبنكمل اللي بعده، عشان صف واحد
        ما يقفّلش الطابور كله. */
   function commRetry() {
-    if (commBusyPublish || commBusyQueue) return;
+    if (commBusyWrite || commBusyQueue) return;
     if (commNoNet()) return;
     if (!commRunTried) commRunTried = {};
     var item = commNextPending();
@@ -2749,7 +3040,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     catch (e) {
       commBusyQueue = false;
       commRunTried = null;
-      ui.comm.errPublish = 'حصلت مشكلة غير متوقعة';
+      ui.comm.errPublish = UNEXPECTED;
       commRepaint();
       return;
     }
@@ -2759,7 +3050,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
           if (r.ok) {
             comm.pending = comm.pending.filter(function (x) { return x.id !== item.id; });
             commUnshift(r.row);
-            cSave();
+            commSave();
             toast('اتبعتت');
           } else if (r.err === 'offline' || r.err === 'timeout') {
             /* الشبكة نفسها مقطوعة: بنوقف الدورة كلها ونسيب الباقي للمرة الجاية */
@@ -2770,11 +3061,11 @@ input[type=range]{width:100%;accent-color:var(--gold)}
           } else {
             item.tries = (item.tries || 0) + 1;
             if (item.tries >= commStuckAfter) item.stuck = true;
-            cSave();
+            commSave();
             ui.comm.errPublish = r.msg;
           }
         } catch (e) {
-          ui.comm.errPublish = 'حصلت مشكلة غير متوقعة';
+          ui.comm.errPublish = UNEXPECTED;
         }
         commRepaint();
         if (commNextPending()) { commRetry(); return; }
@@ -2783,7 +3074,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       .catch(function () {
         commBusyQueue = false;
         commRunTried = null;
-        ui.comm.errPublish = 'حصلت مشكلة غير متوقعة';
+        ui.comm.errPublish = UNEXPECTED;
         commRepaint();
       });
   }
@@ -2801,7 +3092,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
           (stuck === 1 ? ' عادة السيرفر رفضها' : ' عادات السيرفر رفضها') + ' ' +
           commAr(commStuckAfter) + ' مرات، فوقفتها. جرّب تاني أو شيلها.</div>' : '') +
         '<button class="btn ghost" data-act="commretry" style="margin-top:10px"' +
-        (commBusyPublish || commBusyQueue ? ' disabled' : '') + '>' +
+        (commBusyWrite || commBusyQueue ? ' disabled' : '') + '>' +
         (commBusyQueue ? 'بنشر…' : 'جرّب تاني دلوقتي') + '</button>' +
         (stuck ? '<button class="btn ghost" data-act="commclearstuck" style="margin-top:8px">شيل اللي وقف</button>' : '') +
         '</div>';
@@ -2826,8 +3117,26 @@ input[type=range]{width:100%;accent-color:var(--gold)}
         '<div class="field" style="margin-top:12px"><span>اسمك اللي هيظهر معاها</span>' +
         '<input type="text" id="c-nick" value="' + esc(comm.nickname) + '" placeholder="مثال: أبو حمزة" maxlength="24"></div>' +
         (ui.comm.errPublish ? '<div class="warn">' + esc(ui.comm.errPublish) + '</div>' : '') +
-        '<button class="btn" data-act="commpublish"' + (commBusyPublish || commBusyQueue ? ' disabled' : '') + '>' +
-        (commBusyPublish ? 'بنشر…' : 'انشر') + '</button>' +
+        '<button class="btn" data-act="commpublish"' + (commBusyWrite || commBusyQueue ? ' disabled' : '') + '>' +
+        (commBusyWrite ? 'بنشر…' : 'انشر') + '</button>' +
+        '<button class="btn ghost" data-act="commcancel" style="margin-top:8px">إلغاء</button>' +
+        '</div>';
+    }
+
+    if (m === 'edit') {
+      var er = commRowById(ui.comm.editId);
+      if (!er) { ui.comm.mode = null; return commPublishCard(); }
+      return '<div class="sec"><h2>عدّل اللي نشرته</h2><span class="tiny dim">التعديل بيبان لكل الناس</span></div>' +
+        '<div class="card">' +
+        '<div class="field"><span>اسم العادة</span>' +
+        '<input type="text" id="ce-name" maxlength="60" value="' + esc(er.name) + '"></div>' +
+        '<div class="field"><span>الوزن (١ لـ ١٠)</span>' +
+        '<input type="number" id="ce-weight" min="1" max="10" value="' + er.weight + '"></div>' +
+        '<div class="field"><span>اسمك اللي هيظهر معاها</span>' +
+        '<input type="text" id="ce-nick" maxlength="24" value="' + esc(er.nickname) + '" placeholder="مثال: أبو حمزة"></div>' +
+        (ui.comm.errPublish ? '<div class="warn">' + esc(ui.comm.errPublish) + '</div>' : '') +
+        '<button class="btn" data-act="commsave"' + (commBusyWrite ? ' disabled' : '') + '>' +
+        (commBusyWrite ? 'بنحفظ…' : 'حفظ التعديل') + '</button>' +
         '<button class="btn ghost" data-act="commcancel" style="margin-top:8px">إلغاء</button>' +
         '</div>';
     }
@@ -2858,6 +3167,16 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       '<div class="card">' + body + '</div>';
   }
 
+  /* أزرار صف العادة المنشورة: «ضيف» للكل، و«تعديل»/«مسح» لصاحبها بس. */
+  function commRowActions(row, mine) {
+    var id = esc(row.id);
+    return (mine
+        ? '<button class="check" data-act="commedit" data-id="' + id + '" style="font-size:13px;color:#94a0b8;width:auto;padding:0 10px">تعديل</button>' +
+          '<button class="check" data-act="commdel" data-id="' + id + '" style="font-size:13px;color:#ff8a8a;width:auto;padding:0 10px">مسح</button>'
+        : '') +
+      '<button class="check" data-act="commadd" data-id="' + id + '" style="font-size:13px;color:var(--gold);width:auto;padding:0 10px">ضيف</button>';
+  }
+
   function commListCard() {
     var out = '<div class="sec"><h2>عادات الناس</h2>' +
       '<span class="link" data-act="commrefresh">' + (ui.comm.loading ? 'بنجيب…' : 'حدّث') + '</span></div>';
@@ -2879,14 +3198,15 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     }
 
     comm.rows.forEach(function (row) {
+      var mine = commMine(row);
       out += '<div class="habit good">' +
         '<span class="dot"></span>' +
         '<span class="hname wrap">' + esc(row.name) +
         '<small class="tiny dim">' + esc(row.nickname || 'بدون اسم') +
-        (row.at ? ' · ' + esc(commAge(row.at)) : '') + '</small></span>' +
+        (row.at ? ' · ' + esc(commAge(row.at)) : '') +
+        (mine ? ' · <span style="color:var(--gold)">بتاعتك</span>' : '') + '</small></span>' +
         '<span class="w">+' + row.weight + '</span>' +
-        '<button class="check" data-act="commadd" data-id="' + esc(row.id) + '" ' +
-        'style="font-size:13px;color:var(--gold);width:auto;padding:0 10px">ضيف</button>' +
+        commRowActions(row, mine) +
         '</div>';
     });
     return out;
@@ -2935,25 +3255,38 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     if (act === 'commcancel') {
       ui.comm.mode = null;
       ui.comm.habitId = null;
+      ui.comm.editId = null;
       ui.comm.errPublish = null;
       ui.comm.note = null;
       ui.comm.share = null;
       render();
       return;
     }
+    if (act === 'commedit') {
+      var ceId = el.getAttribute('data-id');
+      if (!commRowById(ceId)) return;
+      ui.comm.mode = 'edit';
+      ui.comm.editId = ceId;
+      ui.comm.errPublish = null;
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (act === 'commsave') { commSaveEdit(); return; }
+    if (act === 'commdel') { commDelete(el.getAttribute('data-id')); return; }
     if (act === 'commpublish') { commPublish(); return; }
     if (act === 'commrefresh') { if (!commBusyList) commFetch(); return; }
     if (act === 'commretry') {
       /* «جرّب تاني» بيرجّع اللي كان اتوقف للطابور من الأول */
       comm.pending.forEach(function (x) { if (x.stuck) { x.stuck = false; x.tries = 0; } });
       commRunTried = null;
-      cSave();
+      commSave();
       commRetry();
       return;
     }
     if (act === 'commclearstuck') {
       comm.pending = comm.pending.filter(function (x) { return !x.stuck; });
-      cSave();
+      commSave();
       commRepaint();
       toast('اتشالوا من الطابور');
       return;
@@ -3129,6 +3462,33 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       var uok = save();
       render();
       toast(uok ? 'رجعت — هتتحسب من النهاردة' : 'مش قادر أحفظ — جرّب تاني');
+      return;
+    }
+    if (act === 'purgehabit') {
+      /* حذف نهائي: العادة بتتشال من التخزين خالص، وسجلها معاها */
+      var qid = el.getAttribute('data-id');
+      var qh = state.habits.filter(function (x) { return x.id === qid; })[0];
+      if (!qh) return;
+      var qdays = 0, qk;
+      for (qk in state.log) {
+        if (!Object.prototype.hasOwnProperty.call(state.log, qk)) continue;
+        if (state.log[qk] && state.log[qk][qid] !== undefined) qdays++;
+      }
+      var qmsg = 'تحذف «' + qh.name + '» خالص؟' +
+        (qdays ? ' هيتشال معاها سجل ' + qdays + (qdays === 1 ? ' يوم' : ' أيام') + '، ومش هينفع ترجعها.' : ' مش هينفع ترجعها.');
+      if (!confirm(qmsg)) return;
+      state.habits = state.habits.filter(function (x) { return x.id !== qid; });
+      for (qk in state.log) {
+        if (!Object.prototype.hasOwnProperty.call(state.log, qk)) continue;
+        if (!state.log[qk] || state.log[qk][qid] === undefined) continue;
+        delete state.log[qk][qid];
+        if (!Object.keys(state.log[qk]).length) delete state.log[qk];
+      }
+      delete ui.openParts[qid];
+      if (ui.habitLog === qid) ui.habitLog = null;
+      var qok = save();
+      render();
+      toast(qok ? 'اتشالت خالص' : 'مش قادر أحفظ الحذف — جرّب تاني');
       return;
     }
     if (act === 'shareapp') { shareApp(); return; }
@@ -3461,7 +3821,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   /* عادات اتنشرت وانا مش متصل: بنجرب نبعتها لوحدنا أول ما التطبيق يفتح بالنت */
   if (comm.pending.length) setTimeout(commRetry, 1500);
   document.addEventListener('online', function () {
-    if (comm.pending.length && !commBusyPublish && !commBusyQueue) commRetry();
+    if (comm.pending.length && !commBusyWrite && !commBusyQueue) commRetry();
   });
 })();
 
