@@ -343,6 +343,12 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .journey .jcell.w .jnum{color:#bcd4ff}
 .journey .jcell.b .jnum{color:#ffb3b3}
 
+/* ===== جلسة التركيز ===== */
+.focusclock{font-size:44px;font-weight:800;text-align:center;letter-spacing:2px;margin:8px 0;
+  font-variant-numeric:tabular-nums;direction:ltr}
+.focusrun{border-color:#3f6fd8}
+.focusseg button small{display:block;font-size:10px;font-weight:600;opacity:.85;margin-top:2px}
+
 </style>
 </head>
 <body>
@@ -667,7 +673,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 })();
 
 </script>
-<script>window.__WEB_VERSION__ = 18;</script>
+<script>window.__WEB_VERSION__ = 19;</script>
 <script>window.__SHAPES__ = {"white":[{"s":"shapes/white-1.png","w":800,"h":323,"ax":0.92,"ay":0.3591,"ex":0.8965,"ey":0.1535,"ang":-43,"px":0.8859,"py":0.131,"hr":0.0887},{"s":"shapes/white-2.png","w":800,"h":433,"ax":0.9225,"ay":0.5242,"ex":0.9022,"ey":0.3375,"ang":23,"px":0.8931,"py":0.3235,"hr":0.1075},{"s":"shapes/white-3.png","w":800,"h":552,"ax":0.9062,"ay":0.3188,"ex":0.896,"ey":0.2011,"ang":-7,"px":0.8914,"py":0.2181,"hr":0.1019},{"s":"shapes/white-4.png","w":751,"h":800,"ax":0.9055,"ay":0.2519,"ex":0.8861,"ey":0.1581,"ang":-17,"px":0.8774,"py":0.1859,"hr":0.1442},{"s":"shapes/white-5.png","w":649,"h":800,"ax":0.9399,"ay":0.2369,"ex":0.8712,"ey":0.1482,"ang":-16,"px":0.8403,"py":0.1783,"hr":0.1956}],"black":[{"s":"shapes/black-1.png","w":800,"h":323,"ax":0.92,"ay":0.3483,"ex":0.8965,"ey":0.1535,"ang":-40,"px":0.8859,"py":0.1358,"hr":0.0862},{"s":"shapes/black-2.png","w":800,"h":433,"ax":0.9225,"ay":0.5219,"ex":0.9022,"ey":0.3375,"ang":25,"px":0.8931,"py":0.3245,"hr":0.1068},{"s":"shapes/black-3.png","w":800,"h":552,"ax":0.9062,"ay":0.3134,"ex":0.896,"ey":0.2011,"ang":-13,"px":0.8914,"py":0.2206,"hr":0.0997},{"s":"shapes/black-4.png","w":751,"h":800,"ax":0.9055,"ay":0.2681,"ex":0.8861,"ey":0.1581,"ang":-17,"px":0.8774,"py":0.1786,"hr":0.1541},{"s":"shapes/black-5.png","w":649,"h":800,"ax":0.9399,"ay":0.2375,"ex":0.8712,"ey":0.1482,"ang":-15,"px":0.8403,"py":0.178,"hr":0.1958}],"white_ww":{"s":"shapes/white-ww.png","w":483,"h":800,"ax":0.8551,"ay":0.1762,"ex":0.8242,"ey":0.1083,"ang":-19,"px":0.8103,"py":0.1477,"hr":0.2022},"black_ww":{"s":"shapes/black-ww.png","w":483,"h":800,"ax":0.8551,"ay":0.1737,"ex":0.8242,"ey":0.1083,"ang":-18,"px":0.8103,"py":0.1489,"hr":0.2004}};</script>
 <script>
 /* ناب — منطق اللعبة (نقي، بدون واجهة) */
@@ -958,8 +964,11 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     }
 
     total = goodTotal + badTotal;
-    var white = whiteDay + quotaWhite;
-    var black = blackDay + quotaBlack;
+    /* جلسة التركيز بتقوّي الأبيض، والانسحاب بيقوّي الأسود بنقطة */
+    var fo = focusOf(state, day);
+    var white = whiteDay + quotaWhite + fo.white;
+    var black = blackDay + quotaBlack + fo.black;
+    if (fo.done > 0 || fo.fails > 0) logged = true;
     return {
       day: day,
       white: white,
@@ -976,9 +985,101 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       possible: total,
       scheduled: scheduled,
       quotaDone: quotaWhite + quotaBlack,
+      focusWhite: fo.white,
+      focusBlack: fo.black,
+      focusDone: fo.done,
+      focusFails: fo.fails,
       logged: logged,
       habitCount: hs.length
     };
+  }
+
+  /* ================= جلسة التركيز ================= */
+
+  /* جلسة تركيز = وقت قعدة قدّام الشغل والتطبيق مفتوح والشاشة شغالة.
+     المدة الأساسية بتزيد ١٠ دقايق كل ٣ أيام نضيفة، والسقف ٩٠.
+     النقط: المدة ÷ ٣٠ (٣٠ دقيقة = ١ · ٤٥ = ١.٥ · ٦٠ = ٢ · ٩٠ = ٣)،
+     والانسحاب = −١. */
+  var FOCUS_BASE = 30;
+  var FOCUS_STEP = 10;
+  var FOCUS_CAP = 90;
+  var FOCUS_UNIT = 30;
+
+  function focusSessions(state) {
+    return (state && state.focus && state.focus.sessions) || [];
+  }
+
+  /* جلسات يوم واحد: نقاط الأبيض، نقاط الأسود (انسحاب)، عدد الكاملة والفاشلة */
+  function focusOf(state, day) {
+    var w = 0, b = 0, done = 0, fails = 0, mins = 0;
+    var list = focusSessions(state);
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      if (!s || s.day !== day) continue;
+      if (s.result === 'done') {
+        w += +s.points || 0;
+        mins += +s.dur || 0;
+        done++;
+      } else {
+        b += 1;   /* الانسحاب: نقطة للأسود */
+        fails++;
+      }
+    }
+    return { white: w, black: b, done: done, fails: fails, minutes: mins };
+  }
+
+  /* يوم نضيف = فيه جلسة واحدة على الأقل مكتملة، ومفيش أي انسحاب فيه */
+  function focusCleanDay(state, day) {
+    var f = focusOf(state, day);
+    return f.done > 0 && f.fails === 0;
+  }
+
+  /* عدد الأيام النضيفة ورا بعض (النهاردة لو نضيف، وإلا من إمبارح) */
+  function focusCleanStreak(state, today) {
+    var d = focusCleanDay(state, today) ? today : addDays(today, -1);
+    var n = 0, guard = 0;
+    while (guard++ < 400) {
+      if (!focusCleanDay(state, d)) break;
+      n++;
+      d = addDays(d, -1);
+    }
+    return n;
+  }
+
+  /* المدة الأساسية النهاردة: ٣٠ + ١٠ لكل ٣ أيام نضيفة، بحد أقصى ٩٠ */
+  function focusBase(state, today) {
+    var extra = Math.floor(focusCleanStreak(state, today) / 3) * FOCUS_STEP;
+    return Math.min(FOCUS_CAP, FOCUS_BASE + extra);
+  }
+
+  /* نقطة الجلسة من مدتها */
+  function focusPoints(dur) {
+    var d = +dur || 0;
+    if (!(d > 0)) return 0;
+    return Math.round((d / FOCUS_UNIT) * 100) / 100;
+  }
+
+  /* المدد اللي المستخدم يقدر يختارها النهاردة: من الأساسية لفوق بخطوات ١٥ لحد السقف */
+  function focusChoices(state, today) {
+    var base = focusBase(state, today), out = [], d = base;
+    while (d <= FOCUS_CAP && out.length < 12) { out.push(d); d += 15; }
+    if (!out.length) out.push(base);
+    return out;
+  }
+
+  /* إحصائيات أسبوع الجلسات (نفس أسبوع معركة الأسبوع: السبت → الجمعة) */
+  function focusWeek(state, today) {
+    var ws = weekStart(today);
+    if (state.startOn && daysBetween(ws, state.startOn) > 0) ws = state.startOn;
+    var list = focusSessions(state), done = 0, fails = 0, mins = 0, points = 0, days = {};
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      if (!s || !s.day || s.day < ws || s.day > today) continue;
+      if (s.result === 'done') { done++; mins += +s.dur || 0; points += +s.points || 0; days[s.day] = true; }
+      else fails++;
+    }
+    return { from: ws, to: today, done: done, fails: fails, minutes: mins, points: Math.round(points * 100) / 100,
+             days: Object.keys(days).length };
   }
 
   /* ================= الصحة والمستوى ================= */
@@ -1375,6 +1476,17 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     journey: journey,
     firstLoggedDay: firstLoggedDay,
     freezePast: freezePast,
+    focusOf: focusOf,
+    focusCleanDay: focusCleanDay,
+    focusCleanStreak: focusCleanStreak,
+    focusBase: focusBase,
+    focusPoints: focusPoints,
+    focusChoices: focusChoices,
+    focusWeek: focusWeek,
+    focusSessions: focusSessions,
+    FOCUS_BASE: FOCUS_BASE,
+    FOCUS_CAP: FOCUS_CAP,
+    FOCUS_UNIT: FOCUS_UNIT,
     ALL_DAYS: ALL_DAYS,
     PRIOR_DAYS: PRIOR_DAYS,
     PRIOR_HEALTH: PRIOR_HEALTH
@@ -1407,6 +1519,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
   var ui = { tab: 'battle', form: null, habitLog: null, saveError: false, brokenData: false, hourWarn: false, updateApk: 0,
             openParts: {},   /* العادات اللي سطر الأجزاء بتاعها مفتوح */
+            focusDur: 0,     /* المدة اللي المستخدم مختارها لجلسة التركيز (٠ = الأساسية) */
             comm: { mode: null, habitId: null, editId: null, errList: null, errPublish: null, note: null, share: null, loading: false } };
   var state = load();
   try { L.freezePast(state, today()); } catch (e) {}
@@ -2327,6 +2440,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       out += '<button class="btn ghost" data-act="share">شارك نتيجة اليوم</button>';
     }
 
+    out += focusCard(t);
+
     out += '<div class="sec"><h2>عادات النهارده</h2>' +
       '<span class="link" data-act="tab" data-tab="habits">تعديل العادات</span></div>';
 
@@ -2458,15 +2573,16 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return out;
   }
 
-  /* أزرار صف العادة في «عاداتي»: المؤرشفة ليها «رجّعها» و«حذف نهائي»،
-     والشغالة ليها تعديل (✎) وأرشفة (✕). */
+  /* أزرار صف العادة في «عاداتي»: «حذف نهائي» على أي عادة (شغالة أو مؤرشفة)،
+     والمؤرشفة ليها «رجّعها» كمان، والشغالة ليها تعديل (✎) وأرشفة (✕). */
   function habitRowActions(h, arch) {
     var id = esc(h.id);
+    var purge = '<button class="check" data-act="purgehabit" data-id="' + id + '" style="font-size:13px;color:#ff8a8a;width:auto;padding:0 10px">حذف نهائي</button>';
     if (arch) {
-      return '<button class="check" data-act="unarchive" data-id="' + id + '" style="font-size:13px;color:var(--ok);width:auto;padding:0 10px">رجّعها</button>' +
-        '<button class="check" data-act="purgehabit" data-id="' + id + '" style="font-size:13px;color:#ff8a8a;width:auto;padding:0 10px">حذف نهائي</button>';
+      return '<button class="check" data-act="unarchive" data-id="' + id + '" style="font-size:13px;color:var(--ok);width:auto;padding:0 10px">رجّعها</button>' + purge;
     }
-    return '<button class="check" data-act="edithabit" data-id="' + id + '" style="font-size:14px;color:#94a0b8">✎</button>' +
+    return purge +
+      '<button class="check" data-act="edithabit" data-id="' + id + '" style="font-size:14px;color:#94a0b8">✎</button>' +
       '<button class="check" data-act="delhabit" data-id="' + id + '" style="font-size:14px;color:#ff8a8a">✕</button>';
   }
 
@@ -2881,6 +2997,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
         try {
           if (r.ok) {
             commUnshift(r.row);
+            /* بنفتكر الصف اللي اتنشر عشان «حذف نهائي» يشيله من السيرفر كمان */
+            if (h && r.row && r.row.id) { h.pub = { id: r.row.id }; save(); }
             ui.comm.mode = 'sent';
             ui.comm.note = 'ظهرت في «عادات الناس» تحت.';
             ui.comm.share = commShareText(r.row);
@@ -2891,7 +3009,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
           if (r.err === 'offline' || r.err === 'timeout') {
             /* مفيش نت: بنحفظها في الطابور بدل ما نضيع شغل المستخدم */
             comm.pending.push({ id: uid(), name: chk.row.name, weight: chk.row.weight,
-                                nickname: chk.row.author_nickname, at: Date.now(), tries: 0, stuck: false });
+                                nickname: chk.row.author_nickname, habitId: ui.comm.habitId,
+                                at: Date.now(), tries: 0, stuck: false });
             commSave();
             ui.comm.mode = 'sent';
             ui.comm.note = 'مفيش نت دلوقتي، فسبتها في الطابور وهتتبعت لوحدها أول ما النت يرجع.';
@@ -3050,6 +3169,10 @@ input[type=range]{width:100%;accent-color:var(--gold)}
           if (r.ok) {
             comm.pending = comm.pending.filter(function (x) { return x.id !== item.id; });
             commUnshift(r.row);
+            if (item.habitId && r.row && r.row.id) {
+              var ph = habitById(item.habitId);
+              if (ph) { ph.pub = { id: r.row.id }; save(); }
+            }
             commSave();
             toast('اتبعتت');
           } else if (r.err === 'offline' || r.err === 'timeout') {
@@ -3167,6 +3290,43 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       '<div class="card">' + body + '</div>';
   }
 
+  /* نسخ العادة المنشورة اللي ممكن تكون بتاعت الجهاز ده: اللي اتربطت وقت النشر،
+     وأي صف تاني بنفس الاسم منشور من الجهاز ده (عشان العادات اللي اتنشرت قبل
+     ما نربطها). صفوف حد تاني مش بتتلمس. */
+  function commPublishedIds(h) {
+    var ids = [], u = commUid();
+    if (!h) return ids;
+    if (h.pub && h.pub.id) ids.push(String(h.pub.id));
+    if (u) {
+      comm.rows.forEach(function (r) {
+        if (r.owner && r.owner === u && r.name === h.name && ids.indexOf(r.id) < 0) ids.push(r.id);
+      });
+    }
+    return ids;
+  }
+
+  /* مسح النسخ المنشورة بعد ما العادة تتشال من الموبايل.
+     مفيش نت أو السيرفر رفض؟ العادة اتشالت محليًا وبنقول للمستخدم إن نسختها
+     المنشورة لسه موجودة — مش بنرجّع الحذف. */
+  function commPurgePublished(ids) {
+    if (!window.NabNet || !commUid()) return;
+    ids.forEach(function (id) {
+      var call;
+      try { call = window.NabNet.remove(id); } catch (e) { return; }
+      call.then(function (r) {
+        if (r && r.ok) {
+          comm.rows = comm.rows.filter(function (x) { return x.id !== id; });
+          comm.at = Date.now();
+          commSave();
+          commRepaint();
+          toast('اتشالت من المجتمع كمان');
+        } else {
+          toast('اتشالت من الموبايل — نسختها في المجتمع لسه، تقدر تشيلها من هناك');
+        }
+      }).catch(function () {});
+    });
+  }
+
   /* أزرار صف العادة المنشورة: «ضيف» للكل، و«تعديل»/«مسح» لصاحبها بس. */
   function commRowActions(row, mine) {
     var id = esc(row.id);
@@ -3216,18 +3376,56 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
   /* العدّاد بيتحدث لوحده كل ثانية، ولما اليوم يخلص بيعيد رسم الشاشة */
   var tickDay = null;
+  /* أرقام عربية في كلام الجلسة (بالكسور كمان: ١.٥) */
+  function focusAr(n) {
+    try { return window.NabNet && window.NabNet.ar ? window.NabNet.ar(n) : String(n); } catch (e) { return String(n); }
+  }
+  /* «جلسة واحدة · جلستين · ٣ جلسات · ١١ جلسة» */
+  function focusWord(n) {
+    var k = +n || 0;
+    if (k === 1) return 'جلسة واحدة';
+    if (k === 2) return 'جلستين';
+    if (k >= 3 && k <= 10) return focusAr(k) + ' جلسات';
+    return focusAr(k) + ' جلسة';
+  }
+
   function tickLeft() {
     var t = today();
     if (tickDay && tickDay !== t) { tickDay = t; render(); return; }
     tickDay = t;
+    focusTick();
     var el = document.getElementById('dayleft');
-    if (!el) return;
-    var ms = dayLeftMs();
-    el.textContent = leftText(ms);
-    var box = el.parentNode;
-    if (box && box.classList) box.classList.toggle('done', ms < 60000);
+    if (el) {
+      var ms = dayLeftMs();
+      el.textContent = leftText(ms);
+      var box = el.parentNode;
+      if (box && box.classList) box.classList.toggle('done', ms < 60000);
+    }
+    var fc = document.getElementById('focusclock');
+    if (fc) fc.textContent = focusClock(focusLeftMs());
   }
   setInterval(tickLeft, 1000);
+
+  /* الخروج من التطبيق (أو قفل الشاشة) والجلسة شغالة = انسحاب.
+     القشرة كمان بتنادي __wolvesHidden لما التطبيق يتوقف، عشان نغطي الحالتين. */
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { focusFail(); return; }
+    var r = focusRun();
+    if (r) { r.seen = Date.now(); save(); focusTick(); render(); }
+  });
+  window.addEventListener('pagehide', function () { focusFail(); });
+  window.__wolvesHidden = function () { focusFail(); };
+  /* رجع للتطبيق: لو الجلسة لسه ماشية، الشاشة تفضل شغالة والعدّاد يكمل */
+  window.__wolvesShown = function () {
+    var r = focusRun();
+    if (!r) return;
+    r.seen = Date.now();
+    save();
+    focusKeepScreen(true);
+    focusTick();
+  };
+
+  focusResume();
 
   pushReminder();
 
@@ -3486,12 +3684,17 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       }
       delete ui.openParts[qid];
       if (ui.habitLog === qid) ui.habitLog = null;
+      var qpub = commPublishedIds(qh);
       var qok = save();
       render();
       toast(qok ? 'اتشالت خالص' : 'مش قادر أحفظ الحذف — جرّب تاني');
+      /* لو العادة منشورة في المجتمع وهي بتاعت الجهاز ده، بنشيلها من السيرفر كمان */
+      if (qpub.length) commPurgePublished(qpub);
       return;
     }
     if (act === 'shareapp') { shareApp(); return; }
+    if (act === 'focuspick') { ui.focusDur = +el.getAttribute('data-mins') || 0; render(); return; }
+    if (act === 'focusstart') { focusStart(+el.getAttribute('data-mins')); return; }
     if (act === 'fcat') {
       if (!ui.form) return;
       syncForm();
@@ -3686,6 +3889,151 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     ui.updateApk = +apkV || 0;
     render();
   };
+
+  /* ================= جلسة التركيز ================= */
+  /* كارت الجلسة في شاشة المعركة: عدّاد وقت الشغل، وبعده اختيار المدة والبدء */
+  function focusCard(t) {
+    var r = focusRun();
+    var base = L.focusBase(state, t);
+    var today = L.focusOf(state, t);
+    var wk = L.focusWeek(state, t);
+    var out = '<div class="sec"><h2>جلسة تركيز</h2>' +
+      '<span class="tiny dim">' + (base >= L.FOCUS_CAP
+        ? 'وصلت للسقف — ' + L.FOCUS_CAP + ' دقيقة، تقدر تعمل جلسة تانية في اليوم'
+        : 'المدة الأساسية ' + focusAr(base) + ' دقيقة') + '</span></div>';
+
+    if (r) {
+      var left = focusLeftMs();
+      out += '<div class="card focusrun">' +
+        '<div class="tiny dim">الشاشة شغالة والتطبيق مفتوح — سيب الموبايل في إيدك أو على المكتب</div>' +
+        '<div class="focusclock" id="focusclock">' + focusClock(left) + '</div>' +
+        '<div class="tiny dim">الجلسة ' + focusAr(r.dur) + ' دقيقة · لو خرجت من التطبيق الجلسة بتفشل ونقطة للأبيض' +
+        ' بتضيع</div>' +
+        '</div>';
+      return out;
+    }
+
+    var picked = ui.focusDur || base;
+    var choices = L.focusChoices(state, t);
+    if (choices.indexOf(picked) < 0) picked = choices[0];
+    out += '<div class="card">' +
+      '<div class="tiny dim" style="margin-bottom:8px">اختار المدة، وبعدين دوس ابدأ. مفيش إلغاء: الجلسة تخلص أو تفشل.</div>' +
+      '<div class="seg seg3 focusseg">' + choices.map(function (m) {
+        return '<button class="' + (m === picked ? 'on good' : '') + '" data-act="focuspick" data-mins="' + m + '">' +
+          focusAr(m) + ' د<br><small>' + focusAr(L.focusPoints(m)) + ' نقطة</small></button>';
+      }).join('') + '</div>' +
+      '<button class="btn" data-act="focusstart" data-mins="' + picked + '" style="margin-top:10px">ابدأ جلسة ' +
+        focusAr(picked) + ' دقيقة</button>' +
+      (today.done || today.fails
+        ? '<div class="tiny dim" style="margin-top:8px">النهاردة: ' +
+          (today.done ? focusWord(today.done) : '') +
+          (today.done && today.minutes ? ' · ' + focusAr(today.minutes) + ' دقيقة' : '') +
+          (today.fails ? (today.done ? ' · ' : '') + focusAr(today.fails) + ' انسحاب' : '') + '</div>'
+        : '') +
+      (wk.done || wk.fails
+        ? '<div class="tiny dim" style="margin-top:4px">الأسبوع: ' + focusWord(wk.done) + ' · ' +
+          focusAr(wk.minutes) + ' دقيقة · ' + focusAr(wk.points) + ' نقطة' +
+          (wk.fails ? ' · ' + focusAr(wk.fails) + ' انسحاب' : '') + '</div>'
+        : '') +
+      '</div>';
+    return out;
+  }
+
+  function focusClock(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return (h > 0 ? p(h) + ':' : '') + p(m) + ':' + p(ss);
+  }
+
+  /* ================= جلسة التركيز ================= */
+  /* الجلسة بتنجح بس لو التطبيق فضل مفتوح والشاشة شغالة. أي خروج = انسحاب ونقطة للأسود.
+     مفيش زرار إلغاء بالتصميم: الطريقة الوحيدة تخرج من الجلسة هي تسيب التطبيق. */
+
+  var FOCUS_GRACE = 20000;    /* التطبيق اتقفل/اتوقف أكتر من ٢٠ ثانية والجلسة شغالة = انسحاب */
+  var FOCUS_SAVE_EVERY = 5000; /* بنحفظ «آخر مرة كان مفتوح» كل ٥ ثواني */
+
+  function focusRun() { return (state.focus && state.focus.running) || null; }
+  function focusInit() {
+    if (!state.focus || typeof state.focus !== 'object') state.focus = { sessions: [], running: null };
+    if (!state.focus.sessions || !state.focus.sessions.length) state.focus.sessions = state.focus.sessions || [];
+    return state.focus;
+  }
+  function focusKeepScreen(on) {
+    try {
+      if (window.WolvesShell && window.WolvesShell.setKeepScreenOn) window.WolvesShell.setKeepScreenOn(!!on);
+    } catch (e) {}
+  }
+
+  function focusStart(mins) {
+    if (focusRun()) return;
+    focusInit();
+    var dur = +mins || L.focusBase(state, today());
+    var now = Date.now();
+    state.focus.running = {
+      id: uid(), day: L.dayKey(new Date(now), state.dayStartHour),
+      startAt: now, dur: dur, seen: now
+    };
+    save();
+    focusKeepScreen(true);
+    render();
+    toast('الجلسة بدأت — سيب التطبيق مفتوح');
+  }
+
+  /* بتسجّل الجلسة (كاملة أو منسحبة) وتفضّي «الشغالة» */
+  function focusFinish(result, run) {
+    focusInit();
+    var r = run || focusRun();
+    if (!r) return;
+    var pts = result === 'done' ? L.focusPoints(r.dur) : 1;
+    state.focus.sessions.push({
+      id: r.id, day: r.day, startAt: r.startAt, dur: r.dur,
+      result: result, points: pts, endedAt: Date.now()
+    });
+    state.focus.running = null;
+    save();
+    focusKeepScreen(false);
+    render();
+    if (result === 'done') toast('خلصت الجلسة — +' + fmtNum(pts) + ' للأبيض');
+    else toast('خرجت من الجلسة — نقطة للأسود');
+  }
+
+  /* الانسحاب: الخروج من التطبيق أو قفل الشاشة أو موت العملية */
+  function focusFail() {
+    if (!focusRun()) return;
+    focusFinish('fail');
+  }
+
+  function focusTick() {
+    var r = focusRun();
+    if (!r) return;
+    var now = Date.now();
+    if (now - r.startAt >= r.dur * 60000) { focusFinish('done'); return; }
+    if (now - (+r.seen || 0) > FOCUS_GRACE) { focusFinish('fail'); return; }
+    if (now - (+r.savedAt || 0) >= FOCUS_SAVE_EVERY) {
+      r.seen = now;
+      r.savedAt = now;
+      save();
+    }
+  }
+
+  /* أول ما التطبيق يفتح: لو فيه جلسة شغالة اتسابت لوحدها، بتبقى انسحاب.
+     ولو الشاشة قافلة والعملية رجعت، نفس الحكاية. */
+  function focusResume() {
+    var r = focusRun();
+    if (!r) return;
+    var now = Date.now();
+    if (now - (+r.seen || 0) > FOCUS_GRACE) { focusFinish('fail'); return; }
+    if (now - r.startAt >= r.dur * 60000) { focusFinish('done'); return; }
+    focusKeepScreen(true);
+  }
+
+  /* الوقت الباقي في الجلسة الشغالة */
+  function focusLeftMs() {
+    var r = focusRun();
+    if (!r) return 0;
+    return Math.max(0, r.dur * 60000 - (Date.now() - r.startAt));
+  }
 
   /* ================= مشاركة نتيجة اليوم ================= */
 
