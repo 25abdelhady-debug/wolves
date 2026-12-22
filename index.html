@@ -2829,8 +2829,11 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var c = null;
     try { c = JSON.parse(localStorage.getItem(CKEY) || 'null'); } catch (e) { c = null; }
     if (!c || typeof c !== 'object') c = {};
+    var cached = (c.rows && c.rows.length) ? c.rows : [];
+    /* العادات القديمة اللي قبل نظام الصاحب بتتشال حتى من الكاش */
+    if (window.NabNet && window.NabNet.hasOwnerCol && window.NabNet.hasOwnerCol()) cached = cached.filter(function (x) { return !!(x && x.owner); });
     return {
-      rows: (c.rows && c.rows.length) ? c.rows : [],
+      rows: cached,
       at: +c.at || 0,
       pending: (c.pending && c.pending.length) ? c.pending : [],
       nickname: typeof c.nickname === 'string' ? c.nickname : ''
