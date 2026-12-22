@@ -349,6 +349,12 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .focusrun{border-color:#3f6fd8}
 .focusseg button small{display:block;font-size:10px;font-weight:600;opacity:.85;margin-top:2px}
 
+.weeknav{margin-bottom:10px}
+.wk-lbl{text-align:center;margin-bottom:8px}
+.wk-row{display:flex;gap:8px}
+.wk-row .btn{flex:1}
+.upd{border-color:#3f74ff}
+.catbtn2{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none}
 </style>
 </head>
 <body>
@@ -572,7 +578,12 @@ input[type=range]{width:100%;accent-color:var(--gold)}
         return r;
       }
       var rows = [], i;
-      if (r.data && r.data.length) for (i = 0; i < r.data.length; i++) rows.push(norm(r.data[i]));
+      /* العادات اللي اتنشرت قبل نظام الصاحب مالهاش owner، وبتتشال من القايمة خلاص */
+      if (r.data && r.data.length) for (i = 0; i < r.data.length; i++) {
+        var nr = norm(r.data[i]);
+        if (ownerCol() && !nr.owner) continue;
+        rows.push(nr);
+      }
       return { ok: true, rows: rows };
     });
   }
@@ -1520,7 +1531,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   var ui = { tab: 'battle', form: null, habitLog: null, saveError: false, brokenData: false, hourWarn: false, updateApk: 0,
             openParts: {},   /* العادات اللي سطر الأجزاء بتاعها مفتوح */
             focusDur: 0,     /* المدة اللي المستخدم مختارها لجلسة التركيز (٠ = الأساسية) */
-            comm: { mode: null, habitId: null, editId: null, errList: null, errPublish: null, note: null, share: null, loading: false } };
+            comm: { mode: null, habitId: null, editId: null, errList: null, errPublish: null, note: null, share: null, loading: false },
+            histWeek: 0, catClosed: {} };
   var state = load();
   try { L.freezePast(state, today()); } catch (e) {}
 
@@ -1537,6 +1549,9 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var ms = nextBoundary() - Date.now();
     return ms > 0 ? ms : 0;
   }
+  /* القتال بيفتح في آخر نص ساعة من اليوم بس */
+  var FIGHT_WINDOW_MS = 30 * 60000;
+  function fightOpen() { return dayLeftMs() <= FIGHT_WINDOW_MS; }
   function fmtLeft(ms) {
     var secs = Math.ceil(Math.max(0, ms) / 1000);    /* بنقرّب لفوق عشان الوقت مايبانش ناقص */
     var h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), sec = secs % 60;
@@ -1974,15 +1989,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return top.concat(bot.reverse()).join(' ');
   }
 
-  /* لف الراس حوالين نقطة الرقبة بس (الجسم والساقين ما بيتحركوش).
-     بيرجّع موضع الفم بعد اللف، وميل البوز بعد اللف */
-  function headTurn(fig, deg) {
-    var p = fig.neck || fig.nose;
-    var rad = deg * Math.PI / 180, c = Math.cos(rad), sn = Math.sin(rad);
-    var dx = fig.nose.x - p.x, dy = fig.nose.y - p.y;
-    return { x: p.x + dx * c - dy * sn, y: p.y + dx * sn + dy * c, muzzle: (fig.muzzle || 0) + deg };
-  }
-
   function beamPath(from, to, level, kind) {
     /* القلب = اللون الغالي (أزرق/أحمر)، والهالة اللي حواليه من برا بيضا */
     var col = kind === 'white' ? '#6f9dff' : '#ff6b6b';
@@ -2133,7 +2139,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       '" fill="' + (kind === 'white' ? '#eaf3ff' : '#ffe2e2') + '" style="--lvl:' + level + '"/>';
   }
 
-  var SPIN_MAX = 70;   /* سقف واسع: الهدف إن الفم يبقى على خط الشعاع مش الزاوية صغيرة */      /* أقصى لف لراس الذئب حوالين رقبته (درجة) — الراس أخف من الجسم */
   var BEAM_WIDEN = 1.45;  /* عرض الشعاع: ١.١٢ (v12) ← ١.٤٥ بطلب المستخدم «أعرض شوية» = +٢٩٪ */
 
   function sceneSVG(lvs, fought, paused) {
@@ -2149,53 +2154,10 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     /* المسافة بين بق الاتنين في الإطار: الأبيض مرسوم عند ٢٩٠ بالعكس، والأسود عند ١٠ */
     var mouthB = { x: 10 + noseB.x, y: noseB.y };
     var mouthW = { x: 290 - noseW.x, y: noseW.y };
-    /* الراس بيتلف للذئب اللي فمه أوطى بس (قاعدة المستخدم)، والتاني بيفضل زي ما هو.
-       اللف حوالين الرقبة، والفم بيتحرك معاه — فنعيد حساب نقطة الالتقاء مرتين */
-    var spinB = 0, spinW = 0, meet = null, meetB = null, meetW = null;
-    var mouthBL = { x: noseB.x, y: noseB.y }, mouthWL = { x: noseW.x, y: noseW.y };
-    var lowerB = mouthB.y >= mouthW.y;      /* الأسود فمه أوطى؟ */
-    for (var pass = 0; pass < 3; pass++) {
-      mouthB = { x: 10 + mouthBL.x, y: mouthBL.y };
-      mouthW = { x: 290 - mouthWL.x, y: mouthWL.y };
-      meet = { x: mouthB.x + (mouthW.x - mouthB.x) * 0.5, y: mouthB.y + (mouthW.y - mouthB.y) * 0.5 };
-      meetB = { x: meet.x - 10, y: meet.y };        /* محلي للأسود */
-      meetW = { x: 290 - meet.x, y: meet.y };       /* محلي للأبيض */
-      if (!beams) break;
-      if (lowerB) {
-        var aimB = Math.atan2(meetB.y - mouthBL.y, meetB.x - mouthBL.x) * 180 / Math.PI;
-        spinB = aimB - (figB.muzzle || 0);
-        if (spinB > SPIN_MAX) spinB = SPIN_MAX;
-        if (spinB < -SPIN_MAX) spinB = -SPIN_MAX;
-        var turnedB = scaleAbout(headTurn({ nose: figB.nose, neck: figB.neck, muzzle: figB.muzzle }, spinB), kB);
-        mouthBL = { x: turnedB.x, y: turnedB.y };
-      } else {
-        var aimW = Math.atan2(meetW.y - mouthWL.y, meetW.x - mouthWL.x) * 180 / Math.PI;
-        spinW = aimW - (figW.muzzle || 0);
-        if (spinW > SPIN_MAX) spinW = SPIN_MAX;
-        if (spinW < -SPIN_MAX) spinW = -SPIN_MAX;
-        var turnedW = scaleAbout(headTurn({ nose: figW.nose, neck: figW.neck, muzzle: figW.muzzle }, spinW), kW);
-        mouthWL = { x: turnedW.x, y: turnedW.y };
-      }
-    }
-    /* أقنعة الراس: دايرة حوالين الرقبة — الراس بتبان في نصها وتتلاشى عند الحرف،
-       والجسم مقصوص منها بالعكس، فالشق عند الرقبة يبان ناعم */
-    var headMasks = function (kind, fig, k) {
-      if (!fig.neck) return '';
-      /* منطقة الراس: دايرة حوالين نص المسافة بين العين والفم، نصف قطرها ١.٤٥× المسافة —
-         بتغطي الراس كله وتقف عند الرقبة، فمفيش رجل أو كف بيتسحب مع اللف */
-      /* إحداثيات غير محجّمة: القناع بيتطبق جوه مجموعة الحجم (wolf-scale) */
-      var m0 = fig.nose, e0 = fig.eye || fig.nose;
-      var cx = (m0.x + e0.x) / 2, cy = (m0.y + e0.y) / 2;
-      var rr = 1.45 * (Math.sqrt((m0.x - e0.x) * (m0.x - e0.x) + (m0.y - e0.y) * (m0.y - e0.y)) || 8);
-      var circ = '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rr.toFixed(1) + '"';
-      return '<radialGradient id="gh-' + kind + '"><stop offset="0" stop-color="#fff"/><stop offset=".85" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
-        '<radialGradient id="gb-' + kind + '"><stop offset="0" stop-color="#000"/><stop offset=".85" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>' +
-        '<mask id="hmask-' + kind + '" maskUnits="userSpaceOnUse" x="-30" y="-30" width="360" height="220">' +
-        circ + ' fill="url(#gh-' + kind + ')"/></mask>' +
-        '<mask id="bmask-' + kind + '" maskUnits="userSpaceOnUse" x="-30" y="-30" width="360" height="220">' +
-        '<rect x="-30" y="-30" width="360" height="220" fill="#fff"/>' + circ + ' fill="url(#gb-' + kind + ')"/></mask>';
-    };
-    var defs = '<defs>' + headMasks('white', figW, kW) + headMasks('black', figB, kB) +
+    var meet = { x: (mouthB.x + mouthW.x) / 2, y: (mouthB.y + mouthW.y) / 2 };
+    var meetB = { x: meet.x - 10, y: meet.y };        /* محلي للأسود */
+    var meetW = { x: 290 - meet.x, y: meet.y };       /* محلي للأبيض */
+    var defs = '<defs>' +
       '<radialGradient id="aurawhite"><stop offset="0" stop-color="#5b8dff" stop-opacity=".5"/><stop offset="1" stop-color="#5b8dff" stop-opacity="0"/></radialGradient>' +
       '<radialGradient id="aurablack"><stop offset="0" stop-color="#ff3b3b" stop-opacity=".45"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient>' +
       /* الشعاع نفسه بلون صاحبه (أزرق/أحمر)، والغلاف اللي حواليه من برا أبيض */
@@ -2217,35 +2179,22 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var toB = meetB, toW = meetW;
     if (beams && fought && whiteWins) toW = { x: 290 - mouthB.x, y: mouthB.y };
     if (beams && fought && blackWins) toB = { x: mouthW.x - 10, y: mouthW.y };
-    var anim = function (level, health, k, fig, kind, to, spin) {
-      var deg = beams ? (spin || 0) : 0;
-      var turned = scaleAbout(deg ? headTurn({ nose: fig.nose, neck: fig.neck || fig.nose }, deg) : fig.nose, k);
-      /* الراس بس هي اللي بتلف: الجسم مقصوص من غير دايرة الراس، والراس طبقة فوقه بقناع متدرج
-         عشان الشق عند الرقبة يبان ناعم. الجسم والساقين والظل ما بيتحركوش */
+    var anim = function (level, health, k, fig, kind, to) {
+      /* الراس جزء من نفس الصورة: مفيش لف ولا قناع، والشعاع بيطلع من نقطة الفم */
+      var nose = scaleAbout(fig.nose, k);
       var inner = fig.markup + eyeGlow(fig, kind, level);
-      var scaled = '<g class="wolf-scale" transform="translate(59,112) scale(' + k.toFixed(3) + ') translate(-59,-112)">';
-      var body;
-      if (Math.abs(deg) > 0.3 && fig.neck) {
-        var c = fig.neck;   /* مركز اللف جوه مجموعة الحجم: إحداثيات غير محجّمة */
-        var headMask = 'hmask-' + kind, bodyMask = 'bmask-' + kind;
-        body = '<g data-spin="' + deg.toFixed(1) + '">' + scaled +
-          auraEl(kind, health, isWerewolf(kind, health)) +
-          '<g mask="url(#' + bodyMask + ')">' + inner + '</g>' +
-          '<g transform="rotate(' + deg.toFixed(1) + ' ' + c.x.toFixed(1) + ' ' + c.y.toFixed(1) + ')" mask="url(#' + headMask + ')">' +
-          inner + '</g></g></g>';
-      } else {
-        body = '<g data-spin="0">' + scaled + auraEl(kind, health, isWerewolf(kind, health)) + inner + '</g></g>';
-      }
+      var body = '<g><g class="wolf-scale" transform="translate(59,112) scale(' + k.toFixed(3) + ') translate(-59,-112)">' +
+        auraEl(kind, health, isWerewolf(kind, health)) + inner + '</g></g>';
       return '<g class="wolf-shake"><g class="wolf-lean"><g class="wolf-twitch"><g class="wolf-breathe">' +
         body + '</g></g></g></g>' +
-        (beams ? beamPath(turned, to, level, kind) : '');
+        (beams ? beamPath(nose, to, level, kind) : '');
     };
     var black = '<g transform="translate(10,0)" class="wolf-anim" style="--lvl:' + lvs.blackLevel +
       ';--hp:' + lvs.blackHealth.toFixed(3) + '">' +
-      anim(lvs.blackLevel, lvs.blackHealth, kB, figB, 'black', toB, spinB) + '</g>';
+      anim(lvs.blackLevel, lvs.blackHealth, kB, figB, 'black', toB) + '</g>';
     var white = '<g transform="translate(290,0) scale(-1,1)" class="wolf-anim" style="--lvl:' + lvs.whiteLevel +
       ';--hp:' + lvs.whiteHealth.toFixed(3) + '">' +
-      anim(lvs.whiteLevel, lvs.whiteHealth, kW, figW, 'white', toW, spinW) + '</g>';
+      anim(lvs.whiteLevel, lvs.whiteHealth, kW, figW, 'white', toW) + '</g>';
     /* الأضعف بيترسم فوق، عشان شعاعه القصير يفضل باين قدام شعاع الأقوى */
     var order = (lvs.blackLevel > lvs.whiteLevel) ? [black, white] : [white, black];
     var hit = '', clash = '';
@@ -2361,6 +2310,16 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var paused = !!state.paused;
     var fought = !paused && !!(state.fought && state.fought[t]);
     var out = '';
+    /* علامة التحديث: بتظهر لوحدها في الصفحة الرئيسية لما يكون فيه نسخة أحدث */
+    if (ui.updateApk > 0) {
+      out += '<div class="card small upd">' +
+        '<div>فيه نسخة جديدة من التطبيق (' + ui.updateApk + ')</div>' +
+        '<div class="tiny dim" style="margin-top:6px">التنزيل بيتم من المتصفح، وبياناتك هتفضل زي ما هي</div>' +
+        (window.WolvesShell && window.WolvesShell.openUpdate
+          ? '<button class="btn" data-act="openupdate" style="margin-top:10px">نزّل التحديث</button>'
+          : '') +
+        '</div>';
+    }
 
     out += '<div class="arena' + (paused ? ' paused' : '') + '">';
     var leftMs = dayLeftMs();
@@ -2413,7 +2372,9 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     } else if (!total) {
       out += '<div class="result none">النهارده مفيهوش حاجة مجدولة. عاداتك الأسبوعية بتتحسب على الأسبوع.</div>';
     } else if (!fought) {
-      out += '<div class="result none">دوس «ابدأ القتال» تعرف مين كسب النهارده.</div>';
+      out += fightOpen()
+        ? '<div class="result none">دوس «ابدأ القتال» تعرف مين كسب النهارده.</div>'
+        : '<div class="result none">القتال بيفتح في آخر نص ساعة من اليوم.</div>';
     } else if (dn.sc > 0) {
       out += '<div class="result white">الأبيض كسب النهارده · ' + wb + '</div>';
     } else if (dn.sc < 0) {
@@ -2431,9 +2392,11 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       out += '<button class="btn ghost" data-act="pausetoggle">رجّع التحدي</button>';
       out += '<div class="tiny dim" style="text-align:center;margin:8px 4px 2px">لما ترجّعه، اليوم يبدأ من جديد ٥٠/٥٠.</div>';
     } else if (total) {
-      out += fought
-        ? '<button class="btn ghost" data-act="fight" disabled>المعركة خلصت النهارده</button>'
-        : '<button class="btn" data-act="fight">ابدأ القتال</button>';
+      if (fought) {
+        out += '<button class="btn ghost" data-act="fight" disabled>المعركة خلصت النهارده</button>';
+      } else if (fightOpen()) {
+        out += '<button class="btn" data-act="fight">ابدأ القتال</button>';
+      }
     }
     if (fought) {
       out += '<div class="tiny dim" style="text-align:center;margin:10px 4px 2px">الأقوى وصل شعاعه للتاني.</div>';
@@ -2552,7 +2515,14 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     var showHeads = hasCats(state.habits);
     var groups = groupByCat(state.habits);
     groups.forEach(function (grp) {
-      if (showHeads) out += '<div class="cathead">' + esc(grp.cat) + '</div>';
+      var closed = !!(ui.catClosed && ui.catClosed[grp.cat]);
+      if (showHeads) {
+        out += '<div class="cathead catbtn2" data-act="catfold" data-v="' + esc(grp.cat) + '">' +
+          '<span>' + esc(grp.cat) + '</span>' +
+          '<span class="tiny dim">' + grp.items.length + ' ' + (closed ? '▾' : '▴') + '</span>' +
+          '</div>';
+      }
+      if (closed) return;
       grp.items.forEach(function (h) {
       var arch = !!h.archivedOn;
       var sub = esc(schedText(h));
@@ -2698,7 +2668,24 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     out += '<div class="card small"><div class="dim">مسح السجل بيمسح التسجيلات والنتايج كلها، والعادات نفسها (الأسماء والأوزان والأجزاء والجداول) بتفضل زي ما هي.</div>' +
       '<button class="btn ghost" data-act="clearhistory" style="margin-top:10px;color:#ff8a8a">مسح السجل</button></div>';
     if (!rows.length) return out + '<div class="card dim small">مفيش أيام متسجلة لسه.</div>';
+    /* السجل مقسوم أسابيع (السبت لـالجمعة)، أسبوع واحد ظاهر في المرة */
+    var groups = [], curG = null;
     rows.forEach(function (r) {
+      var w = L.weekStart(r.day);
+      if (!curG || curG.w !== w) { curG = { w: w, rows: [] }; groups.push(curG); }
+      curG.rows.push(r);
+    });
+    var idx = ui.histWeek || 0;
+    if (idx < 0) idx = 0;
+    if (idx > groups.length - 1) idx = groups.length - 1;
+    var g = groups[idx];
+    out += '<div class="card small weeknav">' +
+      '<div class="tiny dim wk-lbl">أسبوع ' + esc(fmtDate(g.w)) + ' · ' + g.rows.length + (g.rows.length === 1 ? ' يوم' : ' أيام') + '</div>' +
+      '<div class="wk-row">' +
+      '<button class="btn ghost" data-act="histolder"' + (idx >= groups.length - 1 ? ' disabled' : '') + '>الأقدم</button>' +
+      '<button class="btn ghost" data-act="histnewer"' + (idx <= 0 ? ' disabled' : '') + '>التالي</button>' +
+      '</div></div>';
+    g.rows.forEach(function (r) {
       var label = r.outcome === 'white' ? 'أبيض' : 'أسود';
       var cls = r.outcome;
       var hn = dayNums(r);
@@ -2713,7 +2700,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   }
 
   function viewSettings() {
-    return secJourney() + secDayStart() + secReminder() + secRefight() +
+    return secJourney() + secDayStart() + secReminder() +
       secBackup() + secUpdate() + secData();
   }
 
@@ -2753,14 +2740,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       'بينبّهك في الوقت ده بس لو فيه عادة لسه ما اتسجلتش، ولو اليوم قفل قبله مفيش تنبيه.</div></div>';
   }
 
-  function secRefight() {
-    if (!(state.fought && state.fought[today()])) return '';
-    return '<div class="sec"><h2>نابين</h2></div>' +
-      '<div class="card small">' +
-      '<div class="dim">قتال النهارده خلص. لو عايز تجربه تاني بعلامات جديدة رجّعه من الأول — تسجيلاتك وعاداتك وتاريخك مش هيتغيروا.</div>' +
-      '<button class="btn ghost" data-act="refight" style="margin-top:10px">إعادة قتال النهارده</button>' +
-      '</div>';
-  }
+
 
   function secBackup() {
     return '<div class="sec"><h2>نسخة احتياطية</h2></div>' +
@@ -2781,9 +2761,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       }
     } else {
       out += '<div class="dim">التطبيق بيدوّر على تحديث لوحده.</div>';
-    }
-    if (window.WolvesShell && window.WolvesShell.checkAppUpdate) {
-      out += '<button class="btn ghost" data-act="appupdate" style="margin-top:8px">تحقق من التحديث</button>';
     }
     out += '<button class="btn ghost" data-act="shareapp" style="margin-top:8px">شارك التطبيق</button>';
     return out + '</div>';
@@ -3472,6 +3449,15 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     }
     if (act === 'commsave') { commSaveEdit(); return; }
     if (act === 'commdel') { commDelete(el.getAttribute('data-id')); return; }
+    if (act === 'catfold') {
+      var c = el.getAttribute('data-v');
+      if (!ui.catClosed) ui.catClosed = {};
+      ui.catClosed[c] = !ui.catClosed[c];
+      render();
+      return;
+    }
+    if (act === 'histolder') { ui.histWeek = (ui.histWeek || 0) + 1; render(); return; }
+    if (act === 'histnewer') { ui.histWeek = Math.max((ui.histWeek || 0) - 1, 0); render(); return; }
     if (act === 'commpublish') { commPublish(); return; }
     if (act === 'commrefresh') { if (!commBusyList) commFetch(); return; }
     if (act === 'commretry') {
@@ -3569,6 +3555,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       return;
     }
     if (act === 'fight') {
+      if (!fightOpen()) { toast('القتال بيفتح في آخر نص ساعة من اليوم'); return; }
       var td = today();
       if (!state.fought) state.fought = {};
       state.fought[td] = true;
@@ -3588,17 +3575,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       toast('السجل اتمسح — العادات زي ما هي');
       return;
     }
-    if (act === 'refight') {
-      var rt = today();
-      if (!(state.fought && state.fought[rt])) return;
-      if (!confirm('نرجّع قتال النهارده من الأول؟ التسجيلات والعادات والتاريخ هيفضلوا زي ما هم.')) return;
-      delete state.fought[rt];
-      if (state.frozen && state.frozen[rt]) delete state.frozen[rt];
-      save();
-      render();
-      toast('قتال النهارده رجع من الأول');
-      return;
-    }
+
     if (act === 'habitlog') {
       ui.habitLog = el.getAttribute('data-id');
       render();
@@ -3829,10 +3806,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       } else {
         toast('الاسترجاع متاح جوه التطبيق بس');
       }
-      return;
-    }
-    if (act === 'appupdate') {
-      try { window.WolvesShell.checkAppUpdate(); } catch (e) {}
       return;
     }
     if (act === 'openupdate') {
