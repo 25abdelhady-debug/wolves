@@ -94,6 +94,7 @@ button{font-family:inherit;font-size:inherit;color:inherit;background:none;borde
 .badge.white{background:#16233a;color:#a9c6ff;border:1px solid #2b4270}
 .badge.black{background:#2a1414;color:#ff9d9d;border:1px solid #5a2222}
 .badge.arch{background:#1b1f2a;color:#9aa6bd;border:1px solid #333c4d}
+.badge.once{background:#2a2413;color:#ffd479;border:1px solid #5a4a1f;white-space:nowrap;font-size:11px;padding:2px 7px}
 
 /* ===== إعدادات / نماذج ===== */
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
@@ -895,11 +896,28 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
   function isDone(log, h) { return choicesOf(log, h).r >= partsOf(h); }
 
+  /* ================= العادة «مرة واحدة» ================= */
+
+  /* عادة «مرة واحدة»: اليوم اللي اتعلّمت فيه إنها اتعملت بيتسجل عليها في onceDoneOn،
+     وبعد اليوم ده بتخرج من عادات النهارده (ومن أي حساب) وتفضل في «عاداتي» بس. */
+  function isOnceFinished(h, day) {
+    if (!h || !h.once || !h.onceDoneOn) return false;
+    return daysBetween(h.onceDoneOn, day) > 0;
+  }
+
+  /* بتتنادى بعد أي تعديل في تسجيل النهارده: تكمّلت → نسجّل اليوم، اترجع عنها → نشيله */
+  function syncOnce(h, day, log) {
+    if (!h || !h.once) return;
+    if (progressOf(log, h) >= 1) h.onceDoneOn = day;
+    else if (h.onceDoneOn === day) delete h.onceDoneOn;
+  }
+
   function activeHabits(habits, day) {
     return (habits || []).filter(function (h) {
       if (!h || h.deleted) return false;
       if (h.createdOn && h.createdOn > day) return false;
       if (h.archivedOn && day >= h.archivedOn) return false;
+      if (isOnceFinished(h, day)) return false;
       return true;
     });
   }
@@ -908,6 +926,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     if (!h || h.deleted) return false;
     if (h.createdOn && h.createdOn > day) return false;
     if (h.archivedOn && day >= h.archivedOn) return false;
+    if (isOnceFinished(h, day)) return false;
     return true;
   }
 
@@ -1466,6 +1485,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     partsDone: partsDone,
     progressOf: progressOf,
     isDone: isDone,
+    isOnceFinished: isOnceFinished,
+    syncOnce: syncOnce,
     activeHabits: activeHabits,
     isActiveOn: isActiveOn,
     dayResult: dayResult,
@@ -1591,6 +1612,11 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return false;
   }
 
+  /* علامة العادة «مرة واحدة» اللي بتظهر جنب اسمها */
+  function onceChip(h) {
+    return (h && h.once) ? '<span class="badge once">مرة واحدة</span>' : '';
+  }
+
   /* نفس APK_URL اللي في MainActivity — لينك التنزيل اللي بيتشارك */
   var APP_LINK = 'https://github.com/25abdelhady-debug/wolves/releases/latest/download/wolves.apk';
   function shareApp() {
@@ -1651,6 +1677,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     (s.habits || []).forEach(function (h) {
       if (!h.sched) h.sched = { mode: 'days', days: [0, 1, 2, 3, 4, 5, 6] };
       if (!(h.parts >= 1)) h.parts = 1;
+      if (!h.once) delete h.onceDoneOn;   /* علامة الخلاص ملهاش معنى من غير «مرة واحدة» */
     });
     return s;
   }
@@ -2416,30 +2443,35 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       out += '<div class="tiny dim" style="margin:-2px 2px 10px">علّم على اللي عملته. العادة السيئة اللي بتعلّمها بتدي وزنها للأسود.</div>';
       var battleList = items.due.concat(items.quota.map(function (q) { return q.h; }));
       var bHeads = hasCats(battleList);
-      var lastCat = null;
-      items.due.forEach(function (h) {
+      /* عدّاد الأسبوع لكل عادة أسبوعية، بالمعرّف — عشان السطر يبقى واحد للاتنين */
+      var weekBy = {};
+      items.quota.forEach(function (q) { weekBy[q.h.id] = q; });
+
+      /* سطر عادة في «عادات النهارده»: نفس الشكل لل اليومي والأسبوعي،
+         والفرق الوحيد إن الأسبوعي بياخد عدّاد (اتعمل كام من كام الأسبوع ده) */
+      function battleRow(h) {
         var on = L.isDone(log, h);
-        if (bHeads) {
-          var c = catOf(h) || NO_CAT;
-          if (c !== lastCat) { out += '<div class="cathead">' + esc(c) + '</div>'; lastCat = c; }
-        }
-        out += habitLine('<div class="habit ' + (h.type === 'bad' ? 'bad' : 'good') + (on ? ' done' : '') + '">' +
+        var q = weekBy[h.id];
+        return habitLine('<div class="habit ' + (h.type === 'bad' ? 'bad' : 'good') + (on ? ' done' : '') + '">' +
           '<span class="dot"></span>' +
-          '<span class="hname">' + esc(h.name) + '</span>' +
+          '<span class="hname">' + esc(h.name) +
+          (q ? ' <span class="tiny dim">(' + fmtNum(q.done) + '/' + q.per + ' الأسبوع ده)</span>' : '') + '</span>' +
+          onceChip(h) +
           streakChip(L.habitStreak(state, h, t)) +
           weightChip(h, t) +
           partCtl(h, log) + '</div>', h, log);
-      });
-      items.quota.forEach(function (q) {
-        var h = q.h;
-        var on = L.isDone(log, h);
-        out += habitLine('<div class="habit ' + (h.type === 'bad' ? 'bad' : 'good') + (on ? ' done' : '') + '">' +
-          '<span class="dot"></span>' +
-          '<span class="hname">' + esc(h.name) + ' <span class="tiny dim">(' + fmtNum(q.done) + '/' + q.per + ' الأسبوع ده)</span></span>' +
-          streakChip(L.habitStreak(state, h, t)) +
-          weightChip(h, t) +
-          partCtl(h, log) + '</div>', h, log);
-      });
+      }
+
+      if (!bHeads) {
+        /* مفيش فئات خالص: الترتيب زي ما هو — اليومي كله وبعده الأسبوعي */
+        battleList.forEach(function (h) { out += battleRow(h); });
+      } else {
+        /* عنوان فئة واحد لكل فئة، واليومي الأول وبعده الأسبوعي جوّا نفس الفئة */
+        groupByCat(battleList).forEach(function (grp) {
+          out += '<div class="cathead">' + esc(grp.cat) + '</div>';
+          grp.items.forEach(function (h) { out += battleRow(h); });
+        });
+      }
     }
     return out;
   }
@@ -2481,6 +2513,12 @@ input[type=range]{width:100%;accent-color:var(--gold)}
         CATS.map(function (c) {
           return '<button class="catbtn' + (f.cat === c ? ' on' : '') + '" data-act="fcat" data-v="' + esc(c) + '">' + esc(c) + '</button>';
         }).join('') + '</div></div>';
+      out += '<div class="field"><span>مرة واحدة؟</span><div class="seg">' +
+        '<button data-act="fonce" data-v="0" class="' + (f.once ? '' : ' on') + '">عادة مستمرة</button>' +
+        '<button data-act="fonce" data-v="1" class="' + (f.once ? ' on' : '') + '">مرة واحدة بس</button>' +
+        '</div><div class="tiny dim" style="margin-top:6px">' +
+        'لو علّمتها «مرة واحدة»، أول ما تعلّم إنها اتعملت تختفي من عادات النهارده من اليوم اللي بعده، وتفضل في «عاداتي».' +
+        '</div></div>';
       out += '<div class="field"><span>الوزن (قد إيه العادة دي مهمة)</span><div class="wrow">' +
         '<input type="range" id="f-weight" min="1" max="10" step="1" value="' + f.weight + '">' +
         '<span class="val" id="f-weight-val">' + f.weight + '</span></div></div>';
@@ -2529,11 +2567,15 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       if (h.partNames && h.partNames.some(function (x) { return !!x; })) {
         sub += ' · ' + h.partNames.filter(function (x) { return !!x; }).map(esc).join(' · ');
       }
+      if (h.once && h.onceDoneOn) {
+        sub += ' · خلصت · <span class="link" data-act="rearmonce" data-id="' + esc(h.id) + '">ابدأها تاني</span>';
+      }
       if (!arch) sub += ' · <span class="link" data-act="habitlog" data-id="' + esc(h.id) + '">السجل</span>';
       out += '<div class="habit ' + (h.type === 'bad' ? 'bad' : 'good') + (arch ? ' arch' : '') + '">' +
         '<span class="dot"></span>' +
         '<span class="hname wrap">' + esc(h.name) +
         '<small class="tiny dim">' + sub + '</small></span>' +
+        onceChip(h) +
         (arch ? '<span class="badge arch">مؤرشفة</span>' : '') +
         '<span class="w">' + (h.type === 'bad' ? '−' : '+') + h.weight + '</span>' +
         habitRowActions(h, arch) +
@@ -3513,6 +3555,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       if (anyMark) state.log[pt][pid] = { m: marks };
       else delete state.log[pt][pid];
       if (!Object.keys(state.log[pt]).length) delete state.log[pt];
+      L.syncOnce(ph, pt, state.log[pt] || {});
       save();
       render();
       return;
@@ -3534,6 +3577,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       }
       if (next) state.log[t][cid] = next; else delete state.log[t][cid];
       if (!Object.keys(state.log[t]).length) delete state.log[t];
+      L.syncOnce(habit, t, state.log[t] || {});
       save();
       render();
       return;
@@ -3591,7 +3635,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       return;
     }
     if (act === 'newhabit') {
-      ui.form = { id: null, name: '', type: 'good', weight: 5, mode: 'daily', days: [0, 1, 2, 3, 4, 5, 6], perWeek: 2, parts: 1, pn: [''], cat: '' };
+      ui.form = { id: null, name: '', type: 'good', weight: 5, mode: 'daily', days: [0, 1, 2, 3, 4, 5, 6], perWeek: 2, parts: 1, pn: [''], cat: '', once: false };
       render();
       return;
     }
@@ -3607,7 +3651,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
           perWeek: sch.mode === 'quota' ? sch.perWeek : 2,
           parts: L.partsOf(h),
           pn: (h.partNames || []).slice(),
-          cat: catOf(h)
+          cat: catOf(h),
+          once: !!h.once
         };
         render();
       }
@@ -3681,6 +3726,24 @@ input[type=range]{width:100%;accent-color:var(--gold)}
       var cv = el.getAttribute('data-v');
       ui.form.cat = (ui.form.cat === cv) ? '' : cv;
       render();
+      return;
+    }
+    if (act === 'fonce') {
+      if (!ui.form) return;
+      syncForm();
+      ui.form.once = el.getAttribute('data-v') === '1';
+      render();
+      return;
+    }
+    if (act === 'rearmonce') {
+      /* ترجيع عادة «مرة واحدة» خلصت: بتشيل علامة الخلاص فترجع لعادات النهارده من النهارده */
+      var rid = el.getAttribute('data-id');
+      var rh = state.habits.filter(function (x) { return x.id === rid; })[0];
+      if (!rh) return;
+      delete rh.onceDoneOn;
+      var rok = save();
+      render();
+      toast(rok ? 'رجعت لعادات النهارده' : 'مش قادر أحفظ — جرّب تاني');
       return;
     }
     if (act === 'ftype') {
@@ -3770,6 +3833,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
             x.name = name; x.type = ui.form.type; x.weight = weight; x.sched = sched; x.parts = parts;
             if (parts > 1) x.partNames = pn; else delete x.partNames;
             if (ui.form.cat) x.cat = ui.form.cat; else delete x.cat;
+            /* «مرة واحدة»: لو اتشالت من الفورم بنشيل علامة الخلاص كمان عشان ترجع عادة عادية */
+            if (ui.form.once) x.once = true; else { delete x.once; delete x.onceDoneOn; }
           }
         });
       } else {
@@ -3779,6 +3844,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
         };
         if (parts > 1) nh.partNames = pn;
         if (ui.form.cat) nh.cat = ui.form.cat;
+        if (ui.form.once) nh.once = true;
         state.habits.push(nh);
       }
       ui.form = null;
