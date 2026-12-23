@@ -456,9 +456,10 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     };
     if (body) {
       opt.headers['Content-Type'] = 'application/json';
-      opt.headers.Prefer = prefer || 'return=representation';
       opt.body = JSON.stringify(body);
     }
+    /* الهيدر بيتحط للطلبات اللي ليها body، وكمان لأي طلب محتاج الصف الراجع (زي الحذف) */
+    if (body || prefer) opt.headers.Prefer = prefer || 'return=representation';
 
     var ctl = null, timer = 0;
     try {
@@ -491,9 +492,9 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     });
   }
 
-  function req(method, url, body) {
+  function req(method, url, body, prefer) {
     var s = loadSess();
-    return http(method, url, body, s ? s.tok : KEY);
+    return http(method, url, body, s ? s.tok : KEY, prefer);
   }
 
   /* تسجيل مجهول: من غير إيميل ولا باسورد. بيرجع {ok:true, uid} أو {ok:false}. */
@@ -641,11 +642,15 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     return ensure().then(function (a) {
       if (!a.ok) return fail('auth');
       var url = TABLE + '?id=eq.' + encodeURIComponent(id);
-      return req('DELETE', url, null).then(function (r) {
-        if (!r.ok) return r;
+      /* بنطلب الصف الراجع عشان نعرف الحذف نجح ولا لأ — من غير الهيدر السيرفر بيرد ٢٠٤ من غير body */
+      return req('DELETE', url, null, 'return=representation').then(function (r) {
+        if (!r.ok) {
+          /* ٤٠٣ يعني مش بتاعتك. ٤٠٤ يعني مش موجودة. الرسالة الحمرا للحالتين دول بس */
+          if (r.status === 403) return fail('notmine');
+          return r;
+        }
         var rows = (r.data && r.data.length) ? r.data : null;
-        if (!rows) return fail('notmine');   /* مفيش صف اتمسح: العادة مش بتاعتك */
-        return { ok: true, gone: true, row: norm(rows[0]) };
+        return { ok: true, gone: true, row: rows ? norm(rows[0]) : null };
       });
     });
   }
@@ -1553,7 +1558,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   var ui = { tab: 'battle', form: null, habitLog: null, saveError: false, brokenData: false, hourWarn: false, updateApk: 0,
             openParts: {},   /* العادات اللي سطر الأجزاء بتاعها مفتوح */
             focusDur: 0,     /* المدة اللي المستخدم مختارها لجلسة التركيز (٠ = الأساسية) */
-            comm: { mode: null, habitId: null, editId: null, errList: null, errPublish: null, note: null, share: null, loading: false },
+            comm: { mode: null, habitId: null, editId: null, errList: null, errPublish: null, errQueue: null, note: null, share: null, loading: false },
             histWeek: 0, catClosed: {} };
   var state = load();
   try { L.freezePast(state, today()); } catch (e) {}
@@ -3176,6 +3181,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     commRunTried[item.id] = true;
     commBusyQueue = true;
     ui.comm.errPublish = null;
+    ui.comm.errQueue = null;
     commRepaint();
     var call;
     try { call = window.NabNet.publish({ name: item.name, weight: item.weight, nickname: item.nickname }); }
@@ -3201,7 +3207,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
           } else if (r.err === 'offline' || r.err === 'timeout') {
             /* الشبكة نفسها مقطوعة: بنوقف الدورة كلها ونسيب الباقي للمرة الجاية */
             commRunTried = null;
-            ui.comm.errPublish = r.msg;
+            ui.comm.errQueue = r.msg + '، والطابور زي ما هو.';
             commRepaint();
             return;
           } else {
@@ -3237,6 +3243,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
         (stuck ? '<div class="warn" style="margin-top:8px">' + stuck +
           (stuck === 1 ? ' عادة السيرفر رفضها' : ' عادات السيرفر رفضها') + ' ' +
           commAr(commStuckAfter) + ' مرات، فوقفتها. جرّب تاني أو شيلها.</div>' : '') +
+        (ui.comm.errQueue ? '<div class="warn" style="margin-top:8px">' + esc(ui.comm.errQueue) + '</div>' : '') +
         '<button class="btn ghost" data-act="commretry" style="margin-top:10px"' +
         (commBusyWrite || commBusyQueue ? ' disabled' : '') + '>' +
         (commBusyQueue ? 'بنشر…' : 'جرّب تاني دلوقتي') + '</button>' +
